@@ -88,7 +88,7 @@ class SDBModule05(QgsProcessingAlgorithm):
     def shortHelpString(self):
         return """
         <div style="font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.5; color: #2C3E50;">
-            <h2 style="margin-bottom: 5px; color: #2E86C1;">📉 SDB Module 05: Scientific Validation & IHO Compliance</h2>
+            <h2 style="margin-bottom: 5px; color: #2E86C1;">📉 SDB Module 05: Scientific Validation & IHO S-44 TVU Assessment</h2>
             <p style="margin-top: 0; margin-bottom: 15px; font-size: 13px;">
                 Performs independent scientific accuracy assessment and hydrographic standard compliance analysis by benchmarking predicted SDB depths against unseen validation observations.
             </p>
@@ -104,7 +104,7 @@ class SDBModule05(QgsProcessingAlgorithm):
             <h3 style="color: #117A65; margin-top: 15px; margin-bottom: 5px; border-bottom: 2px solid #117A65; padding-bottom: 3px;">🌊 Depth-Stratified & IHO S-44 Assessment</h3>
             <ul style="font-size: 12px; margin-top: 5px; padding-left: 20px;">
                 <li><b>Stratified Depth Bins:</b> Computes zoned error metrics (0–2m, 2–5m, 5–10m, 10–15m, 15m+) to isolate nearshore vs deep-water performance.</li>
-                <li><b>IHO S-44 Compliance:</b> Evaluates Total Vertical Uncertainty (TVU) against <b>Order 1a</b> and <b>Order 2</b> hydrographic surveying standards.</li>
+                <li><b>IHO S-44 TVU Assessment:</b> Evaluates Total Vertical Uncertainty (TVU) against <b>Order 1a</b> and <b>Order 2</b> hydrographic surveying standards.</li>
                 <li><b>Interactive HTML Dashboard:</b> Generates a standalone scientific dashboard complete with interactive density scatter plots, residual distributions, and depth histogram diagnostics.</li>
             </ul>
             <br><b>Developer:</b> Mohamed Aly Nasef
@@ -115,6 +115,11 @@ class SDBModule05(QgsProcessingAlgorithm):
         return self.shortHelpString()
 
     def processAlgorithm(self, parameters, context, feedback):
+        from ...infrastructure.dependency_manager import require_dependencies
+        require_dependencies(
+            ["numpy", "pandas", "rasterio", "scipy", "scikit-learn", "matplotlib"],
+            algorithm_name=self.displayName(),
+        )
         from ...core.processing.reporting import run_phase05_reporting
 
         return run_phase05_reporting(self, parameters, context, feedback)

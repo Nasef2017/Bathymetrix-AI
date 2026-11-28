@@ -20,13 +20,11 @@ from qgis.core import (
 
 try:
     from .SDB_MasterFlow import SDBMasterOrchestrator
-    from ...core.spectral.spatiospectral_runner import SpatioSpectralSDBRunner
-    from ...core.spectral.aggregation import AGGREGATION_METHODS
+    from ...config.settings import AGGREGATION_METHODS
     from ...infrastructure.logging import append_log, log_module_completion, format_clickable_url
 except (ImportError, ValueError):
     from qgis_interface.algorithms.SDB_MasterFlow import SDBMasterOrchestrator
-    from core.spectral.spatiospectral_runner import SpatioSpectralSDBRunner
-    from core.spectral.aggregation import AGGREGATION_METHODS
+    from config.settings import AGGREGATION_METHODS
     from infrastructure.logging import append_log, log_module_completion, format_clickable_url
 
 warnings.filterwarnings("ignore")
@@ -88,7 +86,7 @@ class SDBSpatioSpectralFlow(SDBMasterOrchestrator):
                 <li><b>Phase 03:</b> <i>Scene-Specific AI Modeling</i> — benchmarks 15+ ML algorithms, generates independent Initial Depth Maps, and calculates scene accuracy weights (R² / RMSE).</li>
                 <li><b>Aggregation:</b> <i>Pixel-wise SpatioSpectral Synthesis</i> — merges all scene depth maps into one superior consensus map using <b>Weighted Median</b> (Recommended), <b>Weighted Mean</b>, <b>Select Best Scene</b>, or standard <b>Median / Mean</b>.</li>
                 <li><b>Phase 04:</b> Adaptive spatial residual correction (Zero-Mean Centering & LOO Huber IDW error surface) applied <i>strictly on the aggregated consensus map</i>, accompanied by 95% Confidence Spatial Uncertainty modeling.</li>
-                <li><b>Phase 05:</b> Independent scientific validation, <b>IHO S-44 (Order 1a/2 TVU)</b> compliance assessment, and automated interactive HTML dashboard reporting.</li>
+                <li><b>Phase 05:</b> Independent scientific validation, <b>IHO S-44 (Order 1a/2 TVU)</b> assessment, and automated interactive HTML dashboard reporting.</li>
             </ul>
             <br><b>Developer:</b> Mohamed Aly Nasef
         </div>
@@ -131,8 +129,9 @@ class SDBSpatioSpectralFlow(SDBMasterOrchestrator):
         self.addParameter(
             QgsProcessingParameterBand(
                 self.COASTAL_BAND,
-                "📡 [1.1] Coastal Band",
+                "📡 [1.1] Coastal Band [Optional]",
                 defaultValue=1,
+                optional=True,
             )
         )
         self.addParameter(
@@ -159,15 +158,17 @@ class SDBSpatioSpectralFlow(SDBMasterOrchestrator):
         self.addParameter(
             QgsProcessingParameterBand(
                 self.NIR_BAND,
-                "🌍 [1] NIR Band",
+                "🌍 [1] NIR Band [Optional]",
                 defaultValue=8,
+                optional=True,
             )
         )
         self.addParameter(
             QgsProcessingParameterBand(
                 self.SWIR_BAND,
-                "🌍 [1] SWIR Band (For 3 Indices Mask)",
+                "🌍 [1] SWIR Band (For 3 Indices Mask) [Optional]",
                 defaultValue=11,
+                optional=True,
             )
         )
 
@@ -801,6 +802,19 @@ class SDBSpatioSpectralFlow(SDBMasterOrchestrator):
 
 
     def processAlgorithm(self, parameters, context, feedback):
+        try:
+            from ...infrastructure.dependency_manager import require_dependencies
+        except (ImportError, ValueError):
+            from infrastructure.dependency_manager import require_dependencies
+        require_dependencies(
+            ["numpy", "pandas", "rasterio", "scipy", "scikit-learn", "joblib", "matplotlib", "gdal"],
+            algorithm_name=self.displayName(),
+        )
+        try:
+            from ...core.spectral.spatiospectral_runner import SpatioSpectralSDBRunner
+        except (ImportError, ValueError):
+            from core.spectral.spatiospectral_runner import SpatioSpectralSDBRunner
+
         image_root = self.parameterAsString(parameters, self.INPUT_IMAGE_ROOT, context)
         if image_root and os.path.isfile(image_root):
             image_root = os.path.dirname(image_root)

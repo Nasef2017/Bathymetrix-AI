@@ -46,11 +46,6 @@ try:
         ALLOWED_PLATFORMS,
         DISALLOWED_PLATFORMS
     )
-    from ...core.stac.processor import (
-        process_single_scene,
-        process_temporal_median_composite,
-        ProcessorError
-    )
 except (ImportError, ValueError):
     try:
         from Bathymetrix_AI.core.stac.stac_client import (
@@ -61,11 +56,6 @@ except (ImportError, ValueError):
             ALLOWED_PLATFORMS,
             DISALLOWED_PLATFORMS
         )
-        from Bathymetrix_AI.core.stac.processor import (
-            process_single_scene,
-            process_temporal_median_composite,
-            ProcessorError
-        )
     except (ImportError, ValueError):
         from core.stac.stac_client import (
             STACClient,
@@ -74,11 +64,6 @@ except (ImportError, ValueError):
             LANDSAT_ORDERED_BAND_LIST,
             ALLOWED_PLATFORMS,
             DISALLOWED_PLATFORMS
-        )
-        from core.stac.processor import (
-            process_single_scene,
-            process_temporal_median_composite,
-            ProcessorError
         )
 
 
@@ -114,7 +99,7 @@ class Sentinel2DownloaderAlgorithm(QgsProcessingAlgorithm):
         return "sentinel2_imagery_downloader"
 
     def displayName(self):
-        return self.tr("2.0 Satellite Imagery Downloader (Sentinel-2A & Landsat-8/9)")
+        return self.tr("2.1 Satellite Imagery Downloader (Sentinel-2A & Landsat-8/9)")
 
     def group(self):
         return self.tr("2. Data Acquisition & Datum")
@@ -128,12 +113,12 @@ class Sentinel2DownloaderAlgorithm(QgsProcessingAlgorithm):
             <h2 style="margin-bottom: 5px; color: #1B4F72;">🛰️ Satellite Surface Reflectance Downloader & Compositor</h2>
             <p style="margin-top: 0; margin-bottom: 15px; font-size: 13px;">
                 Direct access to <b>Element 84 Earth Search STAC API</b> for <b>Sentinel-2A</b>, <b>Landsat-8</b>, and <b>Landsat-9</b> surface reflectance imagery.
-                Download and composite calibrated BOA reflectance directly inside QGIS with <b>zero credentials or cloud accounts</b> required.
+                Download and composite calibrated BOA reflectance directly inside QGIS with <b>no user credentials or cloud accounts</b> required.
             </p>
 
             <h3 style="color: #0E6251; margin-bottom: 5px; border-bottom: 2px solid #0E6251; padding-bottom: 3px;">🛰️ Supported Satellites (Sentinel-2B/2C Excluded)</h3>
             <ul style="font-size: 12px; margin-top: 5px; padding-left: 20px;">
-                <li><b>Sentinel-2A:</b> MSI Level-2A BOA Surface Reflectance (10m/20m/60m, 12 bands B01-B12).</li>
+                <li><b>Sentinel-2A:</b> MSI Level-2A BOA Surface Reflectance (10m/20m/60m, 12 bands B01–B12 (B10 excluded)).</li>
                 <li><b>Landsat-8:</b> OLI Collection 2 Level-2 Surface Reflectance (30m, 7 bands SR_B1 to SR_B7).</li>
                 <li><b>Landsat-9:</b> OLI-2 Collection 2 Level-2 Surface Reflectance (30m, 7 bands SR_B1 to SR_B7).</li>
                 <li><b>Landsat-8 & Landsat-9 (Combined):</b> Supports joint multi-sensor median compositing.</li>
@@ -141,7 +126,7 @@ class Sentinel2DownloaderAlgorithm(QgsProcessingAlgorithm):
 
             <h3 style="color: #0E6251; margin-bottom: 5px; border-bottom: 2px solid #0E6251; padding-bottom: 3px;">✨ Operational Modes</h3>
             <ul style="font-size: 12px; margin-top: 5px; padding-left: 20px;">
-                <li><b>Single Scene:</b> Downloads and normalizes the best single cloud-free scene for your AOI.</li>
+                <li><b>Single Scene:</b> Downloads and normalizes the best available single scene based on cloud and quality criteria for your AOI.</li>
                 <li><b>Temporal Median Composite:</b> Calculates pixel-wise <code>nanmedian</code> surface reflectance across all available scenes within your date window.</li>
                 <li><b>Water-Only Masking:</b> Excludes land pixels to NoData (-9999.0) using SCL, QA_PIXEL, NDWI/MNDWI, or smart hybrid classification while preserving georeferencing.</li>
             </ul>
@@ -154,7 +139,8 @@ class Sentinel2DownloaderAlgorithm(QgsProcessingAlgorithm):
             </ul>
 
             <p style="margin-top: 15px; background: #E8F8F5; border-left: 4px solid #1ABC9C; padding: 8px 12px; font-size: 12px; color: #0E6251;">
-                <b>🚀 Directory-Only Output:</b> All generated files (GeoTIFFs, masks, metadata, logs) are saved inside the selected Output Directory with automatic, structured filenames.
+                <b>🚀 Directory-Only Output:</b> All generated files (GeoTIFFs, masks, metadata, logs) are saved inside the selected Output Directory with automatic, structured filenames.<br>
+                <b>📦 Algorithm Dependencies:</b> Requires <code>rasterio</code>, <code>shapely (&gt;=2.0)</code>, <code>pyproj</code>, and <code>numpy</code>.
             </p>
             <br><b>Author / Developer:</b> Mohamed Aly Nasef
         </div>
@@ -349,6 +335,39 @@ class Sentinel2DownloaderAlgorithm(QgsProcessingAlgorithm):
         )
 
     def processAlgorithm(self, parameters, context, feedback):
+        try:
+            from ...infrastructure.dependency_manager import require_dependencies
+        except (ImportError, ValueError):
+            try:
+                from Bathymetrix_AI.infrastructure.dependency_manager import require_dependencies
+            except (ImportError, ValueError):
+                from infrastructure.dependency_manager import require_dependencies
+
+        require_dependencies(
+            ["numpy", "rasterio", "shapely", "pyproj"],
+            algorithm_name=self.displayName(),
+        )
+
+        try:
+            from ...core.stac.processor import (
+                process_single_scene,
+                process_temporal_median_composite,
+                ProcessorError,
+            )
+        except (ImportError, ValueError):
+            try:
+                from Bathymetrix_AI.core.stac.processor import (
+                    process_single_scene,
+                    process_temporal_median_composite,
+                    ProcessorError,
+                )
+            except (ImportError, ValueError):
+                from core.stac.processor import (
+                    process_single_scene,
+                    process_temporal_median_composite,
+                    ProcessorError,
+                )
+
         # Setup logging
         log_lines = []
         original_pushInfo = feedback.pushInfo

@@ -410,7 +410,8 @@ def process_single_scene(
     # 5. Export GeoTIFF Outputs
     os.makedirs(output_dir, exist_ok=True)
     mode_str = "WaterOnly" if water_only else "BOA_Float32"
-    refl_filename = f"{prefix}_{scene_date}_{scene_id}_{mode_str}.tif"
+    clean_base = scene_id if scene_id.startswith((prefix, "S2A", "S2B", "LC08", "LC09")) else f"{prefix}_{scene_date}_{scene_id}"
+    refl_filename = f"{clean_base}_{mode_str}.tif"
     refl_path = os.path.join(output_dir, refl_filename)
 
     if feedback:
@@ -455,7 +456,7 @@ def process_single_scene(
 
     # Save Water Mask raster if requested
     if save_water_mask_raster and water_uint8_mask is not None:
-        mask_filename = f"{prefix}_{scene_date}_{scene_id}_WaterMask.tif"
+        mask_filename = f"{clean_base}_WaterMask.tif"
         mask_path = os.path.join(output_dir, mask_filename)
         save_singleband_raster(
             mask_path,

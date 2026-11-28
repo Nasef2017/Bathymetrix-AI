@@ -474,13 +474,13 @@ class SDBPhase4Adaptive(QgsProcessingAlgorithm):
         <div style="font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.5; color: #2C3E50;">
             <h2 style="margin-bottom: 5px; color: #2E86C1;">📍 SDB Module 04: Spatial Residual Correction</h2>
             <p style="margin-top: 0; margin-bottom: 15px; font-size: 13px;">
-                Eliminates localized optical depth biases and compensates for spatially varying benthic/water-column errors using Zero-Mean Residual Modeling, stacked secondary retraining, and 95% empirical uncertainty mapping.
+                Addresses localized optical depth biases and compensates for spatially varying benthic/water-column errors using Zero-Mean Residual Modeling, stacked secondary retraining, and 95% empirical uncertainty mapping.
             </p>
 
             <h3 style="color: #D35400; margin-bottom: 5px; border-bottom: 2px solid #D35400; padding-bottom: 3px;">📉 Zero-Mean Residual Modeling & Spatial Correction</h3>
             <ul style="font-size: 12px; margin-top: 5px; padding-left: 20px;">
                 <li><b>Zero-Mean Centering:</b> Subtracts mean residual offset to prevent artificial vertical datum drift during local error fitting.</li>
-                <li><b>Leave-One-Out (LOO) Robust Huber Weighting:</b> Attenuates leverage from local ground-truth anomalies to ensure a smooth, continuous error surface.</li>
+                <li><b>Leave-One-Out (LOO) Robust Huber Weighting:</b> Attenuates leverage from local ground-truth anomalies to support a smooth, continuous error surface.</li>
                 <li><b>Smoothed IDW Distance Decay:</b> Interpolates spatial error fields with singularity protection: <code>Weight = 1 / (distance + 1.0)</code>.</li>
             </ul>
 
@@ -488,7 +488,7 @@ class SDBPhase4Adaptive(QgsProcessingAlgorithm):
             <ul style="font-size: 12px; margin-top: 5px; padding-left: 20px;">
                 <li><b>Stacked Feature Ensemble:</b> Re-trains a secondary refinement model integrating <code>[Spectral Bands] + [Global Base Depth] + [Interpolated Error Grid]</code>.</li>
                 <li><b>95% Spatial Prediction Uncertainty:</b> Generates a pixel-wise Empirical Residual Uncertainty map (<code>4-Refined_Uncertainty.tif</code>) representing the 95% confidence interval across the entire scene.</li>
-                <li><b>IHO S-44 Assessment:</b> Assesses localized residual compliance with International Hydrographic Organization Order 1a/2 criteria.</li>
+                <li><b>IHO S-44 Assessment:</b> Assesses localized residuals against International Hydrographic Organization Order 1a/2 TVU criteria.</li>
             </ul>
             <br><b>Developer:</b> Mohamed Aly Nasef
         </div>
@@ -499,6 +499,11 @@ class SDBPhase4Adaptive(QgsProcessingAlgorithm):
 
     def processAlgorithm(self, parameters, context, feedback):
         import os
+        from ...infrastructure.dependency_manager import require_dependencies
+        require_dependencies(
+            ["numpy", "pandas", "rasterio", "scipy", "scikit-learn", "joblib", "matplotlib"],
+            algorithm_name=self.displayName(),
+        )
         from ...core.ml.evaluators import run_phase04_spatial_retraining
         from ...infrastructure.raster_io import StylePostProcessor
 

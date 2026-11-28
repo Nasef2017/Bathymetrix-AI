@@ -437,9 +437,9 @@ class SDBModule03(QgsProcessingAlgorithm):
                 <li><b>Feature Selection & Collinearity:</b> Evaluates Pearson / Spearman correlation, Auto-RANSAC, and Auto-Random Forest to drop weak or redundant bands and spectral indices.</li>
                 <li><b>Model Benchmarking:</b> Automatically evaluates <b>15+ ML Regressors</b> (Random Forest, Gradient Boosting, XGBoost, LightGBM, CatBoost, SVR, MLP, Extra Trees, Ridge, Lasso, etc.).</li>
                 <li><b>Hyperparameter Tuning:</b> Searches optimal model hyperparameter space using <b>Bayesian Optimization</b> (Optuna / scikit-optimize), Random Search, or Grid Search.</li>
-                <li><b>Spatial Block Cross-Validation:</b> Validates model generalization across spatial coordinates to prevent spatial autocorrelation leakage.</li>
+                <li><b>Spatial Block Cross-Validation:</b> Validates model generalization across spatial coordinates to reduce the risk of spatial autocorrelation leakage.</li>
                 <li><b>Ensemble Blending:</b> Supports Standard Average, Median, Stacking, and <b>Uncertainty-Weighted Pixel Fusion</b>.</li>
-                <li><b>Memory-Efficient Prediction:</b> Employs block-chunked processing to safely predict high-resolution rasters without out-of-memory errors.</li>
+                <li><b>Memory-Efficient Prediction:</b> Employs block-chunked processing to predict high-resolution rasters while reducing memory requirements.</li>
             </ul>
             <br><b>Developer:</b> Mohamed Aly Nasef
         </div>
@@ -450,6 +450,11 @@ class SDBModule03(QgsProcessingAlgorithm):
 
     def processAlgorithm(self, parameters, context, feedback):
         import os
+        from ...infrastructure.dependency_manager import require_dependencies
+        require_dependencies(
+            ["numpy", "pandas", "rasterio", "scipy", "scikit-learn", "joblib", "matplotlib"],
+            algorithm_name=self.displayName(),
+        )
         from ...core.ml.trainers import run_phase03_initial_modeling
         from ...infrastructure.raster_io import StylePostProcessor
 

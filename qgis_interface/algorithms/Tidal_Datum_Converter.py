@@ -14,8 +14,6 @@ import os
 import tarfile
 import urllib.request
 from urllib.parse import urlparse
-import numpy as np
-import netCDF4
 
 from qgis.PyQt.QtCore import QCoreApplication, QVariant
 from qgis.core import (
@@ -115,7 +113,7 @@ class TidalDatumConverter(QgsProcessingAlgorithm):
         return "tidal_datum_converter"
 
     def displayName(self):
-        return self.tr("2.2 Tidal Datum Converter")
+        return self.tr("2.4 Tidal Datum Converter")
 
     def group(self):
         return self.tr("2. Data Acquisition & Datum")
@@ -128,7 +126,7 @@ class TidalDatumConverter(QgsProcessingAlgorithm):
         <div style="font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.5; color: #2C3E50;">
             <h2 style="margin-bottom: 5px; color: #2E86C1;">🌊 Bathymetrix-AI: Tidal Datum Converter</h2>
             <p style="margin-top: 0; margin-bottom: 15px; font-size: 13px;">
-                A precision hydrodynamic transformation tool to convert and vertically align depth and elevation observations between tidal datums using global hydrodynamic and empirical ocean tide models (<b>GOT4.10c</b> & <b>FES2014</b>).
+                A hydrodynamic transformation tool to convert and vertically align depth and elevation observations between tidal datums using global hydrodynamic and empirical ocean tide models (<b>GOT4.10c</b> & <b>FES2014</b>).
             </p>
 
             <h3 style="color: #117A65; margin-bottom: 5px; border-bottom: 2px solid #117A65; padding-bottom: 3px;">⚙️ Supported Tide Model Engines</h3>
@@ -151,6 +149,9 @@ class TidalDatumConverter(QgsProcessingAlgorithm):
                 <li><b>Automatic Unit Normalization:</b> Automatically standardizes constituent amplitude units (cm to meters).</li>
             </ul>
 
+            <p style="font-size: 12px; margin-top: 12px; color: #566573;">
+                <b>Dependencies:</b> Requires <code>netCDF4</code> and <code>numpy</code> (algorithm-specific; does not block unrelated algorithms if absent).
+            </p>
             <br><b>Developer:</b> Mohamed Aly Nasef
         </div>
         """
@@ -324,6 +325,14 @@ class TidalDatumConverter(QgsProcessingAlgorithm):
         return target_dir
 
     def processAlgorithm(self, parameters, context, feedback):
+        try:
+            from ...infrastructure.dependency_manager import require_dependencies
+        except (ImportError, ValueError):
+            from infrastructure.dependency_manager import require_dependencies
+        require_dependencies(["numpy", "netCDF4"], algorithm_name=self.displayName())
+        import numpy as np
+        import netCDF4
+
         # 1. Inputs
         source = self.parameterAsSource(parameters, self.INPUT, context)
         if not source:

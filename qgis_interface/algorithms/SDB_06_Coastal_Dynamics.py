@@ -2,7 +2,6 @@ import os
 import re
 import time
 import warnings
-import numpy as np
 from qgis.core import (
     QgsProcessingAlgorithm,
     QgsProcessingParameterFile,
@@ -273,6 +272,16 @@ class SDBCoastalDynamics(QgsProcessingAlgorithm):
         )
 
     def processAlgorithm(self, parameters, context, feedback):
+        try:
+            from ...infrastructure.dependency_manager import require_dependencies
+        except (ImportError, ValueError):
+            from Bathymetrix_AI.infrastructure.dependency_manager import require_dependencies
+        require_dependencies(
+            ["numpy", "rasterio", "scipy", "scikit-learn", "gdal"],
+            algorithm_name=self.displayName(),
+        )
+        import numpy as np
+
         try:
             from ...core.temporal.shoreline_tracker import ShorelineDynamicsTracker
             from ...core.temporal.temporal_analytics import TemporalAnalyticsEngine

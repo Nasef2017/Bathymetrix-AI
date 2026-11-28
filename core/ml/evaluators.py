@@ -28,18 +28,51 @@ from .trainers import (
     run_optuna_search,
     calculate_sdb_composite_score,
     parse_score_config,
+    resolve_optimization_engine,
+    collect_ml_library_versions,
+    get_model_exclusion_reason,
+    record_ml_reproducibility,
     OPTUNA_AVAILABLE,
-    XGB_AVAILABLE,
-    LGBM_AVAILABLE,
-    CATBOOST_AVAILABLE,
+    XGB_AVAILABLE as _TRAINERS_XGB_AVAILABLE,
+    LGBM_AVAILABLE as _TRAINERS_LGBM_AVAILABLE,
+    CATBOOST_AVAILABLE as _TRAINERS_CATBOOST_AVAILABLE,
 )
 
-if XGB_AVAILABLE:
-    import xgboost as xgb
-if LGBM_AVAILABLE:
-    import lightgbm as lgb
-if CATBOOST_AVAILABLE:
-    import catboost as cb
+XGB_AVAILABLE = False
+xgb = None
+_EVAL_XGB_ERROR = ""
+if _TRAINERS_XGB_AVAILABLE:
+    try:
+        import xgboost as xgb
+        XGB_AVAILABLE = True
+    except (ImportError, OSError, RuntimeError) as _e:
+        xgb = None
+        XGB_AVAILABLE = False
+        _EVAL_XGB_ERROR = f"{type(_e).__name__}: {_e}"
+
+LGBM_AVAILABLE = False
+lgb = None
+_EVAL_LGBM_ERROR = ""
+if _TRAINERS_LGBM_AVAILABLE:
+    try:
+        import lightgbm as lgb
+        LGBM_AVAILABLE = True
+    except (ImportError, OSError, RuntimeError) as _e:
+        lgb = None
+        LGBM_AVAILABLE = False
+        _EVAL_LGBM_ERROR = f"{type(_e).__name__}: {_e}"
+
+CATBOOST_AVAILABLE = False
+cb = None
+_EVAL_CATBOOST_ERROR = ""
+if _TRAINERS_CATBOOST_AVAILABLE:
+    try:
+        import catboost as cb
+        CATBOOST_AVAILABLE = True
+    except (ImportError, OSError, RuntimeError) as _e:
+        cb = None
+        CATBOOST_AVAILABLE = False
+        _EVAL_CATBOOST_ERROR = f"{type(_e).__name__}: {_e}"
 
 try:
     from qgis.core import (
@@ -65,14 +98,14 @@ try:
     from skopt.space import Categorical, Integer, Real
 
     SKOPT_AVAILABLE = True
-except ImportError:
+except (ImportError, OSError, RuntimeError):
     SKOPT_AVAILABLE = False
 
 try:
     from scipy.ndimage import median_filter
 
     scipy_is_available = True
-except ImportError:
+except (ImportError, OSError, RuntimeError):
     scipy_is_available = False
 
 warnings.filterwarnings("ignore")
@@ -524,10 +557,10 @@ def run_phase04_spatial_retraining(algorithm, parameters, context, feedback):
         applied_shift = mean_bias
         residual_mean_bias = 0.0  # Zero-mean is baked into the shifted depth map baseline
     else:
-        append_log(f"   [Phase 04] Raw mean residual offset: {mean_bias:.4f}m (Zero-mean centered for temporal consistency)", log_path, feedback)
-        residuals = raw_residuals - mean_bias
+        append_log(f"   [Phase 04] Depth Variance Correction DISABLED (Residual-Only mode: no global mean shift applied).", log_path, feedback)
+        residuals = raw_residuals
         applied_shift = 0.0
-        residual_mean_bias = mean_bias
+        residual_mean_bias = 0.0
 
     try:
         interp_idx = algorithm.parameterAsEnum(parameters, "RESIDUAL_INTERP_METHOD", context)
@@ -598,6 +631,22 @@ def run_phase04_spatial_retraining(algorithm, parameters, context, feedback):
             kernel = C(1.0, (1e-3, 1e3)) * RBF(length_scale=100.0, length_scale_bounds=(10, 10000))
             spatial_model = GaussianProcessRegressor(kernel=kernel, alpha=0.1, n_restarts_optimizer=2, random_state=random_state)
             spatial_model.fit(coords_gpr, residuals_gpr)
+            try:
+                fk = spatial_model.kernel_
+                const_val = float(fk.k1.constant_value) if hasattr(fk, "k1") else np.nan
+                ls_val = float(fk.k2.length_scale) if hasattr(fk, "k2") else np.nan
+                lml = float(spatial_model.log_marginal_likelihood_value_)
+                append_log(
+                    f"   [GP Diagnostics - Spatial Uncertainty Kriging/GP]\n"
+                    f"      Fitted Kernel: {fk}\n"
+                    f"      ConstantKernel (Variance): {const_val:.6f}\n"
+                    f"      RBF Length Scale: {ls_val:.4f} px\n"
+                    f"      Noise Term (alpha): {float(spatial_model.alpha):.6f} (std={np.sqrt(float(spatial_model.alpha)):.4f} m)\n"
+                    f"      Log-Marginal-Likelihood: {lml:.4f} (n_samples={len(residuals_gpr)})",
+                    log_path, feedback
+                )
+            except Exception:
+                pass
 
         append_log(f"   Interpolating Residual Grid ({interp_name})...", log_path, feedback)
         
@@ -677,7 +726,14 @@ def run_phase04_spatial_retraining(algorithm, parameters, context, feedback):
                 final_map[valid_mask] = p3_map[valid_mask]
         else:
             final_map[valid_mask] = p3_map[valid_mask]
-            
+
+        # Export Raw Phase 04 SDB Map BEFORE median filter and slope filter
+        raw_p4_path = os.path.join(out_dir, "Phase4_Adaptive_Depth_Raw.tif")
+        meta_raw4 = meta.copy()
+        meta_raw4.update(count=1, dtype="float32", nodata=-9999.0)
+        with rasterio.open(raw_p4_path, "w", **meta_raw4) as dst_raw:
+            dst_raw.write(final_map.astype("float32"), 1)
+
         if med_size > 0 and scipy_is_available:
             from scipy.ndimage import distance_transform_edt
             temp = final_map.copy()
@@ -1032,11 +1088,30 @@ def run_phase04_spatial_retraining(algorithm, parameters, context, feedback):
         base_indices = [3, 12, 13, 14] # Extra Trees, XGBoost, LightGBM, CatBoost
 
     all_models_p4 = []
+    excluded_models_p4 = []
+    failed_models_p4 = []
+    optimizer_info_p4 = resolve_optimization_engine(
+        opt_idx, n_iter, optuna_available=OPTUNA_AVAILABLE, skopt_available=SKOPT_AVAILABLE
+    )
+    library_versions_p4 = collect_ml_library_versions(
+        xgb_ok=XGB_AVAILABLE,
+        lgbm_ok=LGBM_AVAILABLE,
+        catboost_ok=CATBOOST_AVAILABLE,
+        optuna_ok=OPTUNA_AVAILABLE,
+        skopt_ok=SKOPT_AVAILABLE,
+    )
 
     for idx in base_indices:
         name, raw_model_inst, default_params = get_model_and_params(idx, opt_idx, random_state, n_jobs)
         if raw_model_inst is None:
-            append_log(f"       ! Skipping {name}: Library is not installed.", log_path, feedback)
+            extra_err = {
+                "XGBoost": _EVAL_XGB_ERROR,
+                "LightGBM": _EVAL_LGBM_ERROR,
+                "CatBoost": _EVAL_CATBOOST_ERROR,
+            }
+            reason = get_model_exclusion_reason(name, extra_errors=extra_err)
+            excluded_models_p4.append({"algorithm": name, "index": idx, "reason": reason})
+            append_log(f"       ! Skipping {name}: {reason}", log_path, feedback)
             continue
 
         if name in custom_params and custom_params[name]:
@@ -1163,10 +1238,28 @@ def run_phase04_spatial_retraining(algorithm, parameters, context, feedback):
             })
 
         except Exception as e:
+            failed_models_p4.append({"algorithm": name, "reason": str(e)})
             append_log(f"Error in {name}: {str(e)}", log_path, feedback)
 
     if not all_models_p4:
-        raise QgsProcessingException("All refinement models failed.")
+        record_ml_reproducibility(
+            phase_label="Phase 04",
+            out_dir=out_dir,
+            filename="4_ML_Reproducibility_Metadata.json",
+            requested_indices=base_indices,
+            participating_regressors=[],
+            excluded_models=excluded_models_p4,
+            failed_models=failed_models_p4,
+            optimizer_info=optimizer_info_p4,
+            library_versions=library_versions_p4,
+            log_path=log_path,
+            feedback=feedback,
+        )
+        excl_msg = (
+            " Excluded: " + "; ".join(f"{e['algorithm']} ({e['reason']})" for e in excluded_models_p4)
+            if excluded_models_p4 else ""
+        )
+        raise QgsProcessingException(f"All refinement models failed.{excl_msg}")
 
     has_ensemble_selected = len(ensemble_selected_indices) > 0 or enable_ensemble
     if has_ensemble_selected and len(all_models_p4) >= 2:
@@ -1221,6 +1314,20 @@ def run_phase04_spatial_retraining(algorithm, parameters, context, feedback):
     df_p4 = pd.DataFrame(all_models_p4)
     df_p4 = calculate_sdb_composite_score(df_p4, random_state=random_state, score_config=score_config, out_dir=out_dir, prefix="4_")
     winner_p4 = df_p4.iloc[0]
+
+    record_ml_reproducibility(
+        phase_label="Phase 04",
+        out_dir=out_dir,
+        filename="4_ML_Reproducibility_Metadata.json",
+        requested_indices=base_indices,
+        participating_regressors=[m["Algorithm"] for m in all_models_p4],
+        excluded_models=excluded_models_p4,
+        failed_models=failed_models_p4,
+        optimizer_info=optimizer_info_p4,
+        library_versions=library_versions_p4,
+        log_path=log_path,
+        feedback=feedback,
+    )
 
     try:
         csv_cols = [c for c in ["Algorithm", "Stability", "Wins", "Mean_Score", "SDB_Score", "R2", "RMSE", "wMAPE", "Bias", "MAE", "Feature Scaling"] if c in df_p4.columns]

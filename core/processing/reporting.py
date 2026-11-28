@@ -7,7 +7,7 @@ import pandas as pd
 import rasterio
 try:
     import seaborn as sns
-except ImportError:
+except (ImportError, OSError, RuntimeError):
     sns = None
 from scipy.stats import gaussian_kde
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
@@ -426,28 +426,34 @@ def plot_histograms(obs, p3, p4, out_dir):
     res3 = p3 - obs
 
     fig, ax = plt.subplots(figsize=(10, 6))
-    sns.histplot(
-        res3,
-        color="gray",
-        label="Phase 03 Error",
-        kde=True,
-        stat="density",
-        alpha=0.4,
-        element="step",
-        ax=ax,
-    )
-    if has_p4:
-        res4 = p4 - obs
+    if sns is not None:
         sns.histplot(
-            res4,
-            color="dodgerblue",
-            label="Phase 04 Error",
+            res3,
+            color="gray",
+            label="Phase 03 Error",
             kde=True,
             stat="density",
             alpha=0.4,
             element="step",
             ax=ax,
         )
+        if has_p4:
+            res4 = p4 - obs
+            sns.histplot(
+                res4,
+                color="dodgerblue",
+                label="Phase 04 Error",
+                kde=True,
+                stat="density",
+                alpha=0.4,
+                element="step",
+                ax=ax,
+            )
+    else:
+        ax.hist(res3, bins="auto", density=True, color="gray", alpha=0.4, label="Phase 03 Error")
+        if has_p4:
+            res4 = p4 - obs
+            ax.hist(res4, bins="auto", density=True, color="dodgerblue", alpha=0.4, label="Phase 04 Error")
 
     ax.axvline(0, color="red", linestyle="--", lw=2, label="Zero Error")
     ax.axvline(

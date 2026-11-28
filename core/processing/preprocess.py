@@ -756,11 +756,14 @@ def apply_deepwater_mask(
     with rasterio.open(base_img_path) as src:
         b_arr = src.read(b_idx).astype(np.float32)
         g_arr = src.read(g_idx).astype(np.float32)
-        n_arr = src.read(n_idx).astype(np.float32)
-        r_arr = src.read(r_idx).astype(np.float32) if (r_idx is not None and r_idx > 0 and r_idx <= src.count) else None
+        n_arr = src.read(n_idx).astype(np.float32) if (n_idx is not None and 1 <= n_idx <= src.count) else None
+        r_arr = src.read(r_idx).astype(np.float32) if (r_idx is not None and 1 <= r_idx <= src.count) else None
         prof = src.profile
 
     if not apply_dw:
+        not_deep_water = np.ones_like(b_arr, dtype=bool)
+    elif n_arr is None and dw_method not in (4, 5):
+        feedback.pushWarning("⚠️ Deep Water (OSW) Filter skipped: NIR band is not available in this raster (use Manual ROI or OSW Polygon instead).")
         not_deep_water = np.ones_like(b_arr, dtype=bool)
     else:
         fallback_to_auto = False
@@ -775,7 +778,9 @@ def apply_deepwater_mask(
             except Exception:
                 water_mask = None
 
-        valid_water = (b_arr > 0) & (g_arr > 0) & np.isfinite(b_arr) & np.isfinite(g_arr) & np.isfinite(n_arr)
+        valid_water = (b_arr > 0) & (g_arr > 0) & np.isfinite(b_arr) & np.isfinite(g_arr)
+        if n_arr is not None:
+            valid_water = valid_water & np.isfinite(n_arr)
         if water_mask is not None and np.any(water_mask):
             valid_water = valid_water & water_mask
 
@@ -1120,12 +1125,22 @@ def run_phase01_preprocessing(algorithm, parameters, context, feedback):
     curr_img = input_layer.source()
     raw_img_path = curr_img
 
+    with rasterio.open(raw_img_path) as _rsrc:
+        _nbands_raw = _rsrc.count
+
     c_idx = algorithm.parameterAsInt(parameters, algorithm.COASTAL_BAND, context)
     b_idx = algorithm.parameterAsInt(parameters, algorithm.BLUE_BAND, context)
     g_idx = algorithm.parameterAsInt(parameters, algorithm.GREEN_BAND, context)
     r_idx = algorithm.parameterAsInt(parameters, algorithm.RED_BAND, context)
     n_idx = algorithm.parameterAsInt(parameters, algorithm.NIR_BAND, context)
     s_idx = algorithm.parameterAsInt(parameters, algorithm.SWIR_BAND, context)
+
+    if c_idx is None or c_idx <= 0 or c_idx > _nbands_raw:
+        c_idx = 0
+    if n_idx is None or n_idx <= 0 or n_idx > _nbands_raw:
+        n_idx = 0
+    if s_idx is None or s_idx <= 0 or s_idx > _nbands_raw:
+        s_idx = 0
 
     # feedback.pushInfo(f"\n>>> MODULE 01 START (Threads: {n_threads})...")
 
@@ -1183,22 +1198,23 @@ def run_phase01_preprocessing(algorithm, parameters, context, feedback):
         final_mask_path = p_mask
 
     if algorithm.parameterAsBool(parameters, algorithm.APPLY_SUNGLINT, context):
-        nir_band_idx = algorithm.parameterAsInt(
-            parameters, algorithm.NIR_BAND, context
-        )
-        perc = algorithm.parameterAsDouble(
-            parameters, algorithm.SUNGLINT_PERCENTILE, context
-        )
-        target_bands_idx = [c_idx, b_idx, g_idx, r_idx]
+        nir_band_idx = n_idx
+        if nir_band_idx <= 0:
+            feedback.pushWarning("      ⚠️ [2/3] Sunglint Correction skipped: NIR band is not available.")
+        else:
+            perc = algorithm.parameterAsDouble(
+                parameters, algorithm.SUNGLINT_PERCENTILE, context
+            )
+            target_bands_idx = [idx for idx in [c_idx, b_idx, g_idx, r_idx] if 1 <= idx <= _nbands_raw]
 
-        mask_status = "Mask" if final_mask_path else "Full Image"
-        feedback.pushInfo(
-            f"      → [2/3] Sunglint Correction (Float64 Math | Target: {mask_status})..."
-        )
-        run_hedley(
-            curr_img, p_glint, nir_band_idx, target_bands_idx, final_mask_path, perc, feedback
-        )
-        curr_img = p_glint
+            mask_status = "Mask" if final_mask_path else "Full Image"
+            feedback.pushInfo(
+                f"      → [2/3] Sunglint Correction (Float64 Math | Target: {mask_status})..."
+            )
+            run_hedley(
+                curr_img, p_glint, nir_band_idx, target_bands_idx, final_mask_path, perc, feedback
+            )
+            curr_img = p_glint
     else:
         feedback.pushInfo("      → [2/3] Sunglint Correction Skipped.")
 

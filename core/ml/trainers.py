@@ -1,5 +1,6 @@
 import ast
 import os
+from typing import Optional
 import warnings
 
 import joblib
@@ -41,26 +42,34 @@ from sklearn.base import BaseEstimator, RegressorMixin, clone
 try:
     import optuna
     OPTUNA_AVAILABLE = True
-except ImportError:
+    _OPTUNA_ERROR = ""
+except (ImportError, OSError, RuntimeError) as _opt_exc:
     OPTUNA_AVAILABLE = False
+    _OPTUNA_ERROR = f"{type(_opt_exc).__name__}: {_opt_exc}"
 
 try:
     import xgboost as xgb
     XGB_AVAILABLE = True
-except ImportError:
+    _XGB_ERROR = ""
+except (ImportError, OSError, RuntimeError) as _xgb_exc:
     XGB_AVAILABLE = False
+    _XGB_ERROR = f"{type(_xgb_exc).__name__}: {_xgb_exc}"
 
 try:
     import lightgbm as lgb
     LGBM_AVAILABLE = True
-except ImportError:
+    _LGBM_ERROR = ""
+except (ImportError, OSError, RuntimeError) as _lgb_exc:
     LGBM_AVAILABLE = False
+    _LGBM_ERROR = f"{type(_lgb_exc).__name__}: {_lgb_exc}"
 
 try:
     import catboost as cb
     CATBOOST_AVAILABLE = True
-except ImportError:
+    _CATBOOST_ERROR = ""
+except (ImportError, OSError, RuntimeError) as _cb_exc:
     CATBOOST_AVAILABLE = False
+    _CATBOOST_ERROR = f"{type(_cb_exc).__name__}: {_cb_exc}"
 
 
 class CustomEnsembleRegressor(BaseEstimator, RegressorMixin):
@@ -163,20 +172,212 @@ try:
     from skopt.space import Categorical, Integer, Real
 
     SKOPT_AVAILABLE = True
-except ImportError:
+    _SKOPT_ERROR = ""
+except (ImportError, OSError, RuntimeError) as _skopt_exc:
     SKOPT_AVAILABLE = False
+    _SKOPT_ERROR = f"{type(_skopt_exc).__name__}: {_skopt_exc}"
 
 try:
     from scipy.ndimage import median_filter
 
     scipy_is_available = True
-except ImportError:
+except (ImportError, OSError, RuntimeError):
     scipy_is_available = False
 
 warnings.filterwarnings("ignore")
 matplotlib.use("Agg")
 
 OPTIMIZER_LIST = ["Random Search", "Grid Search", "Bayesian Search"]
+
+_OPTIONAL_MODEL_ERRORS = {
+    "XGBoost": ("xgboost", lambda: XGB_AVAILABLE, lambda: _XGB_ERROR),
+    "LightGBM": ("lightgbm", lambda: LGBM_AVAILABLE, lambda: _LGBM_ERROR),
+    "CatBoost": ("catboost", lambda: CATBOOST_AVAILABLE, lambda: _CATBOOST_ERROR),
+}
+
+
+def resolve_optimization_engine(
+    opt_idx: int,
+    n_iter: int,
+    *,
+    optuna_available: Optional[bool] = None,
+    skopt_available: Optional[bool] = None,
+) -> dict:
+    """Describe requested vs actual hyperparameter optimization engine without altering behavior."""
+    opt_ok = OPTUNA_AVAILABLE if optuna_available is None else bool(optuna_available)
+    skopt_ok = SKOPT_AVAILABLE if skopt_available is None else bool(skopt_available)
+    req_name = OPTIMIZER_LIST[opt_idx] if 0 <= int(opt_idx) < len(OPTIMIZER_LIST) else f"Unknown ({opt_idx})"
+
+    if int(n_iter) <= 0:
+        return {
+            "requested_optimizer": req_name,
+            "actual_engine": "None (n_iter <= 0; default/custom parameters)",
+            "fallback_applied": False,
+        }
+    if int(opt_idx) == 0:
+        return {
+            "requested_optimizer": req_name,
+            "actual_engine": "scikit-learn RandomizedSearchCV",
+            "fallback_applied": False,
+        }
+    if int(opt_idx) == 1:
+        return {
+            "requested_optimizer": req_name,
+            "actual_engine": "scikit-learn GridSearchCV",
+            "fallback_applied": False,
+        }
+    if int(opt_idx) == 2:
+        if opt_ok:
+            return {
+                "requested_optimizer": req_name,
+                "actual_engine": "Optuna (TPESampler)",
+                "fallback_applied": False,
+            }
+        if skopt_ok:
+            reason = _OPTUNA_ERROR or "optuna unavailable"
+            return {
+                "requested_optimizer": req_name,
+                "actual_engine": "scikit-optimize (BayesSearchCV)",
+                "fallback_applied": True,
+                "fallback_reason": f"Optuna unavailable ({reason})",
+            }
+        opt_reason = _OPTUNA_ERROR or "optuna unavailable"
+        sk_reason = _SKOPT_ERROR or "scikit-optimize unavailable"
+        return {
+            "requested_optimizer": req_name,
+            "actual_engine": "scikit-learn RandomizedSearchCV",
+            "fallback_applied": True,
+            "fallback_reason": f"Optuna ({opt_reason}) and scikit-optimize ({sk_reason}) unavailable",
+        }
+    return {
+        "requested_optimizer": req_name,
+        "actual_engine": "Default / Custom",
+        "fallback_applied": False,
+    }
+
+
+def collect_ml_library_versions(
+    *,
+    xgb_ok: Optional[bool] = None,
+    lgbm_ok: Optional[bool] = None,
+    catboost_ok: Optional[bool] = None,
+    optuna_ok: Optional[bool] = None,
+    skopt_ok: Optional[bool] = None,
+) -> dict:
+    """Collect relevant installed/usable ML & scientific library versions for reproducibility."""
+    import importlib.metadata as importlib_metadata
+    import platform
+    import sys
+
+    versions = {
+        "python": platform.python_version(),
+    }
+    core_dists = [
+        ("numpy", "numpy"),
+        ("pandas", "pandas"),
+        ("scipy", "scipy"),
+        ("scikit-learn", "sklearn"),
+        ("joblib", "joblib"),
+        ("rasterio", "rasterio"),
+        ("matplotlib", "matplotlib"),
+    ]
+    for dist_name, mod_name in core_dists:
+        try:
+            versions[dist_name] = importlib_metadata.version(dist_name)
+        except Exception:
+            mod = sys.modules.get(mod_name)
+            versions[dist_name] = str(getattr(mod, "__version__", "Unknown")) if mod is not None else "Not Installed"
+
+    optional_specs = [
+        ("xgboost", "xgboost", XGB_AVAILABLE if xgb_ok is None else bool(xgb_ok), _XGB_ERROR),
+        ("lightgbm", "lightgbm", LGBM_AVAILABLE if lgbm_ok is None else bool(lgbm_ok), _LGBM_ERROR),
+        ("catboost", "catboost", CATBOOST_AVAILABLE if catboost_ok is None else bool(catboost_ok), _CATBOOST_ERROR),
+        ("optuna", "optuna", OPTUNA_AVAILABLE if optuna_ok is None else bool(optuna_ok), _OPTUNA_ERROR),
+        ("scikit-optimize", "skopt", SKOPT_AVAILABLE if skopt_ok is None else bool(skopt_ok), _SKOPT_ERROR),
+    ]
+    for dist_name, mod_name, is_ok, err_str in optional_specs:
+        if not is_ok:
+            versions[dist_name] = f"Excluded ({err_str or 'not installed'})"
+            continue
+        try:
+            versions[dist_name] = importlib_metadata.version(dist_name)
+        except Exception:
+            mod = sys.modules.get(mod_name)
+            versions[dist_name] = str(getattr(mod, "__version__", "Available")) if mod is not None else "Available"
+    return versions
+
+
+def get_model_exclusion_reason(name: str, extra_errors: Optional[dict] = None) -> str:
+    """Return clear human-readable reason why an optional ML regressor was excluded."""
+    if extra_errors and name in extra_errors and extra_errors[name]:
+        return extra_errors[name]
+    entry = _OPTIONAL_MODEL_ERRORS.get(name)
+    if entry is not None:
+        pkg_name, _avail_fn, err_fn = entry
+        err = err_fn()
+        if err:
+            return f"Library '{pkg_name}' is not usable ({err})"
+        return f"Library '{pkg_name}' is not installed or disabled"
+    return "Required ML library is not installed or unusable"
+
+
+def record_ml_reproducibility(
+    *,
+    phase_label: str,
+    out_dir: str,
+    filename: str,
+    requested_indices: list,
+    participating_regressors: list,
+    excluded_models: list,
+    failed_models: list,
+    optimizer_info: dict,
+    library_versions: dict,
+    log_path: str,
+    feedback,
+) -> dict:
+    """Persist and log ML reproducibility metadata (excluded models, active regressors, optimizer, versions)."""
+    import json
+
+    record = {
+        "phase": phase_label,
+        "requested_model_indices": [int(i) for i in requested_indices],
+        "participating_regressors": list(participating_regressors),
+        "excluded_models": list(excluded_models),
+        "failed_models": list(failed_models),
+        "optimization_engine": optimizer_info,
+        "library_versions": library_versions,
+    }
+
+    append_log(f"\n   [Reproducibility - {phase_label}]", log_path, feedback)
+    append_log(
+        f"      Optimization Engine : {optimizer_info.get('actual_engine')} "
+        f"(Requested: {optimizer_info.get('requested_optimizer')})",
+        log_path,
+        feedback,
+    )
+    if optimizer_info.get("fallback_applied") and optimizer_info.get("fallback_reason"):
+        append_log(f"      Optimizer Notice    : {optimizer_info['fallback_reason']}", log_path, feedback)
+    append_log(
+        f"      Participating Models: {', '.join(participating_regressors) if participating_regressors else 'None'}",
+        log_path,
+        feedback,
+    )
+    if excluded_models:
+        excl_str = "; ".join(f"{e['algorithm']} ({e['reason']})" for e in excluded_models)
+        append_log(f"      Excluded Models     : {excl_str}", log_path, feedback)
+    else:
+        append_log("      Excluded Models     : None", log_path, feedback)
+    ver_str = ", ".join(f"{k}={v}" for k, v in library_versions.items())
+    append_log(f"      Library Versions    : {ver_str}", log_path, feedback)
+
+    try:
+        meta_path = os.path.join(out_dir, filename)
+        with open(meta_path, "w", encoding="utf-8") as mf:
+            json.dump(record, mf, indent=2)
+    except Exception as exc:
+        append_log(f"      [Warning] Failed to write reproducibility metadata: {exc}", log_path, feedback)
+
+    return record
 
 
 def parse_param_string(param_str):
@@ -1204,11 +1405,17 @@ def run_benchmarking(
         base_indices = [3, 12, 13, 14]
 
     results = []
+    excluded_models = []
+    failed_models = []
+    optimizer_info = resolve_optimization_engine(opt_idx, n_iter)
+    library_versions = collect_ml_library_versions()
 
     for idx in base_indices:
         name, raw_base_model, default_params = get_model_and_params(idx, opt_idx, random_state, n_jobs)
         if raw_base_model is None:
-            append_log(f"      ! Skipping {name}: Library is not installed.", log_path, feedback)
+            reason = get_model_exclusion_reason(name)
+            excluded_models.append({"algorithm": name, "index": idx, "reason": reason})
+            append_log(f"      ! Skipping {name}: {reason}", log_path, feedback)
             continue
 
         if name in custom_params and custom_params[name]:
@@ -1380,10 +1587,28 @@ def run_benchmarking(
             )
 
         except Exception as e:
+            failed_models.append({"algorithm": name, "reason": str(e)})
             append_log(f"      ! Failed {name}: {e}", log_path, feedback)
 
     if not results:
-        raise QgsProcessingException("All selected algorithms failed.")
+        record_ml_reproducibility(
+            phase_label="Phase 03",
+            out_dir=out_dir,
+            filename="3_ML_Reproducibility_Metadata.json",
+            requested_indices=base_indices,
+            participating_regressors=[],
+            excluded_models=excluded_models,
+            failed_models=failed_models,
+            optimizer_info=optimizer_info,
+            library_versions=library_versions,
+            log_path=log_path,
+            feedback=feedback,
+        )
+        excl_msg = (
+            " Excluded: " + "; ".join(f"{e['algorithm']} ({e['reason']})" for e in excluded_models)
+            if excluded_models else ""
+        )
+        raise QgsProcessingException(f"All selected algorithms failed.{excl_msg}")
 
     has_ensemble_selected = len(ensemble_selected_indices) > 0 or enable_ensemble
     if has_ensemble_selected and len(results) >= 2:
@@ -1457,6 +1682,20 @@ def run_benchmarking(
     df = pd.DataFrame(results)
     df = calculate_sdb_composite_score(df, random_state=random_state, score_config=score_config, out_dir=out_dir, prefix="3_")
     winner = df.iloc[0]
+
+    record_ml_reproducibility(
+        phase_label="Phase 03",
+        out_dir=out_dir,
+        filename="3_ML_Reproducibility_Metadata.json",
+        requested_indices=base_indices,
+        participating_regressors=[r["Algorithm"] for r in results],
+        excluded_models=excluded_models,
+        failed_models=failed_models,
+        optimizer_info=optimizer_info,
+        library_versions=library_versions,
+        log_path=log_path,
+        feedback=feedback,
+    )
 
     strat_title = score_config.get("strategy_name", "Winner Stability & SDB Composite Ranking") if score_config else "Winner Stability & SDB Composite Ranking"
     append_log(f"\n   📊 [Phase 03 Auto-ML Leaderboard - Selection Strategy: {strat_title}]:", log_path, feedback)
@@ -1592,6 +1831,14 @@ def predict_map(model, stack_path, mask_path, out_path, med_size, output_format=
         out_img[batch_idx] = chunk_preds
 
     out_img = out_img.reshape(h, w)
+    # Save raw SDB map BEFORE median filter and slope filter (when generating 3_Initial_Global_Depth.tif)
+    if os.path.basename(out_path) == "3_Initial_Global_Depth.tif":
+        raw_out_path = os.path.join(os.path.dirname(out_path), "3_Initial_Global_Depth_Raw.tif")
+        raw_prof = prof.copy()
+        raw_prof.update(count=1, dtype="float32", nodata=-9999.0)
+        with rasterio.open(raw_out_path, "w", **raw_prof) as dst_raw:
+            dst_raw.write(out_img.astype("float32"), 1)
+
     if med_size > 0 and scipy_is_available:
         valid = out_img != -9999.0
         temp = out_img.copy()

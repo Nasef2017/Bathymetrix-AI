@@ -22,41 +22,11 @@ from qgis.core import (
 from qgis import processing
 
 try:
-    from Bathymetrix_AI.core.spectral.aggregation import (
-        spatiospectral_aggregate,
-        spatiospectral_mask_intersection,
-        AGGREGATION_METHODS,
-        compute_r2_rmse_weight,
-    )
-    from Bathymetrix_AI.infrastructure.raster_io import (
-        clean_depth_map,
-        remove_positive_pixels,
-        slope_filter_depth,
-        get_raster_min_max,
-        write_qml_style,
-        StylePostProcessor,
-    )
-    from Bathymetrix_AI.infrastructure.canvas import add_raster_to_canvas
+    from Bathymetrix_AI.config.settings import AGGREGATION_METHODS
     from Bathymetrix_AI.infrastructure.logging import log_module_completion, append_log
-    from Bathymetrix_AI.core.pipeline import generate_html_dashboard, generate_3d_seabed_png
 except (ImportError, ValueError):
-    from core.spectral.aggregation import (
-        spatiospectral_aggregate,
-        spatiospectral_mask_intersection,
-        AGGREGATION_METHODS,
-        compute_r2_rmse_weight,
-    )
-    from infrastructure.raster_io import (
-        clean_depth_map,
-        remove_positive_pixels,
-        slope_filter_depth,
-        get_raster_min_max,
-        write_qml_style,
-        StylePostProcessor,
-    )
-    from infrastructure.canvas import add_raster_to_canvas
+    from config.settings import AGGREGATION_METHODS
     from infrastructure.logging import log_module_completion, append_log
-    from core.pipeline import generate_html_dashboard, generate_3d_seabed_png
 
 warnings.filterwarnings("ignore")
 
@@ -70,6 +40,8 @@ class PostSpatioSpectralAggregator(QgsProcessingAlgorithm):
     """
 
     # 1. Parameter Constants (Matching SDB SpatioSpectral Flow exactly)
+    EXECUTION_MODE = "EXECUTION_MODE"
+    EVALUATE_COMMON_POINTS = "EVALUATE_COMMON_POINTS"
     INPUT_WORKSPACE = "INPUT_WORKSPACE"
     SPATIOSPECTRAL_AGGREGATION = "SPATIOSPECTRAL_AGGREGATION"
     OUTPUT_FOLDER = "OUTPUT_FOLDER"
@@ -144,13 +116,32 @@ class PostSpatioSpectralAggregator(QgsProcessingAlgorithm):
 
     def initAlgorithm(self, config=None):
         # ===================================================================
-        # [0] General Settings (Input Workspace & Aggregation Method)
+        # [0] General Settings (Mode, Input Workspace & Aggregation Method)
         # ===================================================================
+        self.addParameter(
+            QgsProcessingParameterEnum(
+                self.EXECUTION_MODE,
+                "⚙️ [0.0] Execution Mode",
+                options=[
+                    "Run Both (SpatioSpectral Fusion + Temporal Scenarios Benchmark)",
+                    "SpatioSpectral Fusion / Aggregation Only",
+                    "Temporal Scenarios Benchmark Only (S00–Sxx)",
+                ],
+                defaultValue=0,
+            )
+        )
         self.addParameter(
             QgsProcessingParameterFile(
                 self.INPUT_WORKSPACE,
-                "📁 [0.1] SpatioSpectral Master Output Folder (Contains Scene_* folders & Logs)",
+                "📁 [0.1] SpatioSpectral Workspace (Scene_*) OR Folder of Period SDB Maps (T1..Tn)",
                 behavior=QgsProcessingParameterFile.Folder,
+            )
+        )
+        self.addParameter(
+            QgsProcessingParameterBoolean(
+                self.EVALUATE_COMMON_POINTS,
+                "🎯 [0.1b] Evaluate Temporal Scenarios on Exact Common Valid Points",
+                defaultValue=True,
             )
         )
         self.addParameter(
@@ -391,7 +382,7 @@ class PostSpatioSpectralAggregator(QgsProcessingAlgorithm):
         return "sdb_post_spatiospectral_aggregator"
 
     def displayName(self):
-        return "4.1 Post-SpatioSpectral Aggregator & Fusion"
+        return "4.1 Post-SpatioSpectral Fusion & Scenario Benchmark (S00–Sxx)"
 
     def group(self):
         return "4. Post-Processing & Dynamics"
@@ -423,7 +414,7 @@ class PostSpatioSpectralAggregator(QgsProcessingAlgorithm):
             <h3 style="color: #8E44AD; margin-top: 15px; margin-bottom: 5px; border-bottom: 2px solid #8E44AD; padding-bottom: 3px;">📌 Downstream Phases</h3>
             <ul style="font-size: 12px; margin-top: 5px; padding-left: 20px;">
                 <li><b>Phase 04 Adaptive Refinement:</b> Spatial residual calibration applied directly to the synthesized consensus map.</li>
-                <li><b>Phase 05 Validation:</b> Independent accuracy assessment with automated <b>IHO S-44 (Order 1a/1b/2 TVU)</b> compliance reporting and HTML Dashboard.</li>
+                <li><b>Phase 05 Validation:</b> Independent accuracy assessment with automated <b>IHO S-44 (Order 1a/1b/2 TVU)</b> assessment reporting and HTML Dashboard.</li>
             </ul>
             <br><b>Developer:</b> Mohamed Aly Nasef
         </div>
@@ -433,7 +424,120 @@ class PostSpatioSpectralAggregator(QgsProcessingAlgorithm):
         return self.shortHelpString()
 
     def processAlgorithm(self, parameters, context, feedback):
+        try:
+            from Bathymetrix_AI.infrastructure.dependency_manager import require_dependencies
+        except (ImportError, ValueError):
+            from infrastructure.dependency_manager import require_dependencies
+        require_dependencies(
+            ["numpy", "pandas", "rasterio", "scipy", "scikit-learn", "joblib", "matplotlib", "gdal"],
+            algorithm_name=self.displayName(),
+        )
+        exec_mode = self.parameterAsEnum(parameters, self.EXECUTION_MODE, context)
+        out_root = self.parameterAsString(parameters, self.OUTPUT_FOLDER, context)
+        os.makedirs(out_root, exist_ok=True)
+        workspace = self.parameterAsString(parameters, self.INPUT_WORKSPACE, context)
+        if workspace and os.path.isfile(workspace):
+            workspace = os.path.dirname(workspace)
+        if not os.path.isdir(workspace):
+            raise QgsProcessingException(f"Workspace directory not found: {workspace}")
+
+        results_out = {"OUTPUT_FOLDER": out_root}
+
+        if exec_mode in (0, 1):
+            p_fusion = dict(parameters)
+            if exec_mode == 0:
+                fusion_dir = os.path.join(out_root, "Fusion_Aggregation")
+                os.makedirs(fusion_dir, exist_ok=True)
+                p_fusion[self.OUTPUT_FOLDER] = fusion_dir
+            res_f = self._run_fusion_pipeline(p_fusion, context, feedback)
+            results_out.update(res_f)
+
+        if exec_mode in (0, 2):
+            test_lyr = self.parameterAsVectorLayer(parameters, self.INPUT_TEST, context)
+            test_fld = self.parameterAsString(parameters, self.FIELD_TEST_DEPTH, context)
+            if not test_lyr or not test_lyr.isValid():
+                if exec_mode == 2:
+                    raise QgsProcessingException("Ground Truth Validation Layer (INPUT_TEST) is required for Temporal Scenarios Benchmark.")
+                feedback.pushWarning("Skipping Temporal Scenarios Benchmark: no INPUT_TEST validation layer provided.")
+            else:
+                try:
+                    from .SDB_08_Temporal_Scenario_Benchmark import TemporalScenarioBenchmark
+                except (ImportError, ValueError):
+                    from qgis_interface.algorithms.SDB_08_Temporal_Scenario_Benchmark import TemporalScenarioBenchmark
+                import shutil
+                import re as _re
+
+                scen_out = os.path.join(out_root, "Temporal_Scenarios_Benchmark") if exec_mode == 0 else out_root
+                os.makedirs(scen_out, exist_ok=True)
+
+                # Support either direct .tif folder OR Scene_* workspace
+                direct_tifs = [f for f in os.listdir(workspace) if f.lower().endswith((".tif", ".tiff")) and not f.startswith("Aggregated_")]
+                sdb_src_folder = workspace
+                if len(direct_tifs) < 2:
+                    sdb_src_folder = os.path.join(scen_out, "_Period_SDB_Inputs")
+                    os.makedirs(sdb_src_folder, exist_ok=True)
+                    scene_dirs = sorted([d for d in os.listdir(workspace) if d.startswith("Scene_") and os.path.isdir(os.path.join(workspace, d))])
+                    for i_s, sd in enumerate(scene_dirs, start=1):
+                        p3_dir = os.path.join(workspace, sd, "Phase_03_Initial_Modeling")
+                        for cand_n in ["3_Initial_Global_Depth.tif", "3_Initial_Global_Depth_Cleaned.tif"]:
+                            cp = os.path.join(p3_dir, cand_n)
+                            if os.path.exists(cp):
+                                shutil.copy2(cp, os.path.join(sdb_src_folder, f"T{i_s}_{sd}.tif"))
+                                break
+
+                bench_alg = TemporalScenarioBenchmark()
+                bench_params = {
+                    "INPUT_SDB_FOLDER": sdb_src_folder,
+                    "INPUT_TEST": test_lyr,
+                    "FIELD_TEST_DEPTH": test_fld,
+                    "EVALUATE_COMMON_POINTS": self.parameterAsBool(parameters, self.EVALUATE_COMMON_POINTS, context),
+                    "ENABLE_MAX_DEPTH_FILTER": self.parameterAsBool(parameters, self.ENABLE_MAX_DEPTH_FILTER, context),
+                    "MAX_DEPTH_THRESHOLD": self.parameterAsDouble(parameters, self.MAX_DEPTH_THRESHOLD, context),
+                    "ENABLE_SLOPE_FILTER": self.parameterAsBool(parameters, self.ENABLE_SLOPE_FILTER, context),
+                    "SLOPE_THRESHOLD": self.parameterAsDouble(parameters, self.SLOPE_THRESHOLD, context),
+                    "REMOVE_POSITIVES": self.parameterAsBool(parameters, self.REMOVE_POSITIVES, context),
+                    "OUTPUT_FOLDER": scen_out,
+                }
+                res_s = bench_alg.processAlgorithm(bench_params, context, feedback)
+                results_out["SCENARIO_SUMMARY_CSV"] = res_s.get("SUMMARY_CSV")
+                results_out["SCENARIO_COMMON_CSV"] = res_s.get("COMMON_CSV")
+
+        return results_out
+
+    def _run_fusion_pipeline(self, parameters, context, feedback):
         import time
+        try:
+            from Bathymetrix_AI.core.spectral.aggregation import (
+                spatiospectral_aggregate,
+                spatiospectral_mask_intersection,
+                compute_r2_rmse_weight,
+            )
+            from Bathymetrix_AI.infrastructure.raster_io import (
+                clean_depth_map,
+                remove_positive_pixels,
+                slope_filter_depth,
+                get_raster_min_max,
+                write_qml_style,
+                StylePostProcessor,
+            )
+            from Bathymetrix_AI.infrastructure.canvas import add_raster_to_canvas
+            from Bathymetrix_AI.core.pipeline import generate_html_dashboard, generate_3d_seabed_png
+        except (ImportError, ValueError):
+            from core.spectral.aggregation import (
+                spatiospectral_aggregate,
+                spatiospectral_mask_intersection,
+                compute_r2_rmse_weight,
+            )
+            from infrastructure.raster_io import (
+                clean_depth_map,
+                remove_positive_pixels,
+                slope_filter_depth,
+                get_raster_min_max,
+                write_qml_style,
+                StylePostProcessor,
+            )
+            from infrastructure.canvas import add_raster_to_canvas
+            from core.pipeline import generate_html_dashboard, generate_3d_seabed_png
         start_time = time.time()
 
         workspace = self.parameterAsString(parameters, self.INPUT_WORKSPACE, context)

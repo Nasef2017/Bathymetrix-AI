@@ -19,8 +19,6 @@ from qgis.core import (
 )
 
 from Bathymetrix_AI.infrastructure.logging import append_log
-from Bathymetrix_AI.core.temporal.data_scanner import TemporalDataScanner
-from Bathymetrix_AI.core.temporal.spatiotemporal_runner import SpatiotemporalSDBRunner
 from Bathymetrix_AI.qgis_interface.algorithms.SDB_MasterFlow import SDBMasterOrchestrator
 
 warnings.filterwarnings("ignore")
@@ -60,7 +58,7 @@ class SDBSpatiotemporalFlow(SDBMasterOrchestrator):
                 An advanced <b>Spatiotemporal Auto-ML Pipeline</b> for multi-year Satellite-Derived Bathymetry (SDB). 
                 Unlike single-year analysis, this module autonomously iterates through multi-temporal datasets, 
                 extracts environmental features, and injects <b>"Time/Year"</b> into a unified global learning matrix. 
-                It trains a single, highly robust <b>Global AI Model</b> (XGBoost, Random Forest, CatBoost, LightGBM) to achieve seamless 
+                It trains a single <b>Global AI Model</b> (XGBoost, Random Forest, CatBoost, LightGBM) to support 
                 temporal depth consistency across all years, then applies Adaptive Spatial Residual Refinement (Phase 04) per year.
             </p>
 
@@ -90,7 +88,7 @@ class SDBSpatiotemporalFlow(SDBMasterOrchestrator):
             <ul style="font-size: 12px; margin-top: 5px; padding-left: 20px;">
                 <li><b>Phase 01:</b> Automated sun-glint correction, water masking, and Log-Ratio feature engineering per year.</li>
                 <li><b>Phase 02:</b> ICESat-2 spatial filtering, duplicate collision handling, and RANSAC / LS / Huber outlier rejection per year.</li>
-                <li><b>Phase 03 — Global Spatiotemporal AI:</b> Combines all yearly features and injects <b>Year</b> as a predictive feature into a unified Auto-ML model to ensure consistent temporal physics.</li>
+                <li><b>Phase 03 — Global Spatiotemporal AI:</b> Combines all yearly features and injects <b>Year</b> as a predictive feature into a unified Auto-ML model to support consistent multi-year modeling.</li>
                 <li><b>Phase 04 — Spatial Residual Correction:</b> Localized zero-mean spatial residual modeling and 95% spatial uncertainty estimation applied independently to each year's depth map.</li>
                 <li><b>Phase 05 — Multi-Year Validation & Dashboards:</b> Generates automated interactive HTML dashboards, temporal accuracy comparisons, and scientific reports for every year.</li>
             </ul>
@@ -791,6 +789,14 @@ class SDBSpatiotemporalFlow(SDBMasterOrchestrator):
 
 
     def processAlgorithm(self, parameters, context, feedback):
+        from Bathymetrix_AI.infrastructure.dependency_manager import require_dependencies
+        require_dependencies(
+            ["numpy", "pandas", "rasterio", "scipy", "scikit-learn", "joblib", "matplotlib", "gdal"],
+            algorithm_name=self.displayName(),
+        )
+        from Bathymetrix_AI.core.temporal.data_scanner import TemporalDataScanner
+        from Bathymetrix_AI.core.temporal.spatiotemporal_runner import SpatiotemporalSDBRunner
+
         image_root = self.parameterAsString(parameters, self.INPUT_IMAGE_ROOT, context)
         if image_root and os.path.isfile(image_root):
             image_root = os.path.dirname(image_root)

@@ -142,6 +142,11 @@ class SDBModule02(QgsProcessingAlgorithm):
         return self.shortHelpString()
 
     def processAlgorithm(self, parameters, context, feedback):
+        from ...infrastructure.dependency_manager import require_dependencies
+        require_dependencies(
+            ["numpy", "rasterio", "scikit-learn", "matplotlib"],
+            algorithm_name=self.displayName(),
+        )
         from ...core.processing.filtering import run_phase02_filtering
 
         return run_phase02_filtering(self, parameters, context, feedback)

@@ -286,7 +286,7 @@ In strict accordance with Requirement 11 (*"Prefer STAC HTTPS assets that can be
 
 ## 12. Quality Assurance & Regression Testing
 
-The implementation is verified by an automated test suite (`tests/test_sentinel2_stac.py`) comprising 20 unit and synthetic integration tests:
+The original technical documentation records 20 unit and synthetic integration tests in `tests/test_sentinel2_stac.py`. The table below preserves those reported results; that test file is not included in the v8.2 distribution, so these are not fresh release-test results:
 
 | Test ID | Category | Description | Status |
 |:---|:---|:---|:---:|

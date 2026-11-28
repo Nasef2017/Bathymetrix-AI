@@ -110,9 +110,10 @@ class SDBPhase1Preprocessing(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterBand(
                 self.COASTAL_BAND,
-                "Coastal/Aerosol Band",
+                "Coastal/Aerosol Band [Optional]",
                 parentLayerParameterName=self.INPUT_RASTER,
                 defaultValue=1,
+                optional=True,
             )
         )
         self.addParameter(
@@ -142,17 +143,19 @@ class SDBPhase1Preprocessing(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterBand(
                 self.NIR_BAND,
-                "NIR Band",
+                "NIR Band [Optional]",
                 parentLayerParameterName=self.INPUT_RASTER,
                 defaultValue=8,
+                optional=True,
             )
         )
         self.addParameter(
             QgsProcessingParameterBand(
                 self.SWIR_BAND,
-                "SWIR Band (For 3 Indices Mask)",
+                "SWIR Band (For 3 Indices Mask) [Optional]",
                 parentLayerParameterName=self.INPUT_RASTER,
                 defaultValue=11,
+                optional=True,
             )
         )
 
@@ -361,7 +364,7 @@ class SDBPhase1Preprocessing(QgsProcessingAlgorithm):
         <div style="font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.5; color: #2C3E50;">
             <h2 style="margin-bottom: 5px; color: #2E86C1;">🌊 SDB Module 01: Pre-processing</h2>
             <p style="margin-top: 0; margin-bottom: 15px; font-size: 13px;">
-                Prepares multispectral satellite imagery for optical bathymetry by isolating the aquatic domain, eliminating sun-glint, and extracting depth-sensitive Log-Ratio features.
+                Prepares multispectral satellite imagery for optical bathymetry by isolating the aquatic domain, reducing sun-glint, and extracting depth-sensitive Log-Ratio features.
             </p>
             
             <h3 style="color: #117A65; margin-bottom: 5px; border-bottom: 2px solid #117A65; padding-bottom: 3px;">⚙️ Key Capabilities</h3>
@@ -380,6 +383,11 @@ class SDBPhase1Preprocessing(QgsProcessingAlgorithm):
         return self.shortHelpString()
 
     def processAlgorithm(self, parameters, context, feedback):
+        from ...infrastructure.dependency_manager import require_dependencies
+        require_dependencies(
+            ["numpy", "rasterio", "scipy", "scikit-learn", "gdal"],
+            algorithm_name=self.displayName(),
+        )
         from ...core.processing.preprocess import run_phase01_preprocessing
 
         return run_phase01_preprocessing(self, parameters, context, feedback)

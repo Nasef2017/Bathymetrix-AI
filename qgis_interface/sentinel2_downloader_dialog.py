@@ -85,8 +85,8 @@ from qgis.gui import (
     QgsMapLayerComboBox
 )
 
-from ..algorithms.Sentinel2_Downloader import Sentinel2DownloaderAlgorithm
-from ...core.stac.stac_client import (
+from .algorithms.Sentinel2_Downloader import Sentinel2DownloaderAlgorithm
+from ..core.stac.stac_client import (
     STACClient,
     STACSearchError,
     BAND_ASSET_MAP,
@@ -96,11 +96,25 @@ from ...core.stac.stac_client import (
     ALLOWED_PLATFORMS,
     DISALLOWED_PLATFORMS
 )
-from ...core.stac.processor import (
-    process_single_scene,
-    process_temporal_median_composite,
-    ProcessorError
-)
+
+# Qt5 / Qt6 compatible enum aliases (via qgis.PyQt)
+_QT_ALIGN_RIGHT = Qt.AlignmentFlag.AlignRight if hasattr(Qt, "AlignmentFlag") else Qt.AlignRight
+_QT_ALIGN_CENTER = Qt.AlignmentFlag.AlignCenter if hasattr(Qt, "AlignmentFlag") else Qt.AlignCenter
+_QT_VERTICAL = Qt.Orientation.Vertical if hasattr(Qt, "Orientation") else Qt.Vertical
+_QT_HORIZONTAL = Qt.Orientation.Horizontal if hasattr(Qt, "Orientation") else Qt.Horizontal
+_QT_CHECKED = Qt.CheckState.Checked if hasattr(Qt, "CheckState") else Qt.Checked
+_QT_UNCHECKED = Qt.CheckState.Unchecked if hasattr(Qt, "CheckState") else Qt.Unchecked
+_QT_ITEM_CHECKABLE = Qt.ItemFlag.ItemIsUserCheckable if hasattr(Qt, "ItemFlag") else Qt.ItemIsUserCheckable
+_QT_ITEM_ENABLED = Qt.ItemFlag.ItemIsEnabled if hasattr(Qt, "ItemFlag") else Qt.ItemIsEnabled
+_QT_KEEP_ASPECT = Qt.AspectRatioMode.KeepAspectRatio if hasattr(Qt, "AspectRatioMode") else Qt.KeepAspectRatio
+_QT_SMOOTH_TRANSFORM = Qt.TransformationMode.SmoothTransformation if hasattr(Qt, "TransformationMode") else Qt.SmoothTransformation
+_QFONT_BOLD = QFont.Weight.Bold if hasattr(QFont, "Weight") else QFont.Bold
+_QHEADER_RESIZE_CONTENTS = QHeaderView.ResizeMode.ResizeToContents if hasattr(QHeaderView, "ResizeMode") else QHeaderView.ResizeToContents
+_QHEADER_STRETCH = QHeaderView.ResizeMode.Stretch if hasattr(QHeaderView, "ResizeMode") else QHeaderView.Stretch
+_QVIEW_SELECT_ROWS = QAbstractItemView.SelectionBehavior.SelectRows if hasattr(QAbstractItemView, "SelectionBehavior") else QAbstractItemView.SelectRows
+_QGS_TASK_CAN_CANCEL = QgsTask.Flag.CanCancel if hasattr(QgsTask, "Flag") else QgsTask.CanCancel
+_QGS_WKB_POLY_GEOM = QgsWkbTypes.GeometryType.PolygonGeometry if hasattr(QgsWkbTypes, "GeometryType") else QgsWkbTypes.PolygonGeometry
+_QGS_LAYER_POLYGON = QgsMapLayerProxyModel.Filter.PolygonLayer if hasattr(QgsMapLayerProxyModel, "Filter") else QgsMapLayerProxyModel.PolygonLayer
 
 
 class BackgroundSearchTask(QgsTask):
@@ -108,7 +122,7 @@ class BackgroundSearchTask(QgsTask):
     search_completed = pyqtSignal(list, str)
 
     def __init__(self, search_params: dict):
-        super().__init__("Searching Satellite STAC Scenes", QgsTask.CanCancel)
+        super().__init__("Searching Satellite STAC Scenes", _QGS_TASK_CAN_CANCEL)
         self.params = search_params
         self.results = []
         self.error_msg = ""
@@ -148,7 +162,7 @@ class BackgroundProcessingTask(QgsTask):
     status_updated = pyqtSignal(str)
 
     def __init__(self, mode: str, kwargs: dict):
-        super().__init__(f"Satellite Processing: {mode}", QgsTask.CanCancel)
+        super().__init__(f"Satellite Processing: {mode}", _QGS_TASK_CAN_CANCEL)
         self.mode = mode
         self.kwargs = kwargs
         self.results = {}
@@ -156,6 +170,10 @@ class BackgroundProcessingTask(QgsTask):
 
     def run(self):
         try:
+            from ..core.stac.processor import (
+                process_single_scene,
+                process_temporal_median_composite,
+            )
             self.kwargs["feedback"] = self
             if self.mode == "single":
                 self.results = process_single_scene(**self.kwargs)
@@ -209,13 +227,13 @@ class Sentinel2DownloaderDialog(QDialog):
         if not self.canvas:
             return
         # AOI Drawn Box rubber band
-        self.rubber_band = QgsRubberBand(self.canvas, QgsWkbTypes.PolygonGeometry)
+        self.rubber_band = QgsRubberBand(self.canvas, _QGS_WKB_POLY_GEOM)
         self.rubber_band.setColor(QColor(230, 81, 0, 70))
         self.rubber_band.setStrokeColor(QColor(230, 81, 0, 220))
         self.rubber_band.setWidth(2)
 
         # Scene footprint rubber band
-        self.footprint_band = QgsRubberBand(self.canvas, QgsWkbTypes.PolygonGeometry)
+        self.footprint_band = QgsRubberBand(self.canvas, _QGS_WKB_POLY_GEOM)
         self.footprint_band.setColor(QColor(0, 150, 136, 40))
         self.footprint_band.setStrokeColor(QColor(0, 150, 136, 220))
         self.footprint_band.setWidth(2)
@@ -232,18 +250,18 @@ class Sentinel2DownloaderDialog(QDialog):
         h_layout.setContentsMargins(10, 6, 10, 6)
 
         title_lbl = QLabel("🛰️ Satellite Surface Reflectance Downloader (Sentinel-2A & Landsat-8/9)")
-        title_font = QFont("Segoe UI", 13, QFont.Bold)
+        title_font = QFont("Segoe UI", 13, _QFONT_BOLD)
         title_lbl.setFont(title_font)
         title_lbl.setStyleSheet("color: white;")
         h_layout.addWidget(title_lbl)
 
         sub_lbl = QLabel("Element 84 Earth Search STAC | S2A Level-2A & Landsat-8/9 Collection 2 Level-2")
         sub_lbl.setStyleSheet("color: #E8F8F5; font-size: 11px;")
-        h_layout.addWidget(sub_lbl, alignment=Qt.AlignRight)
+        h_layout.addWidget(sub_lbl, alignment=_QT_ALIGN_RIGHT)
         main_layout.addWidget(header)
 
         # Splitter dividing Settings and Results
-        splitter = QSplitter(Qt.Vertical)
+        splitter = QSplitter(_QT_VERTICAL)
 
         # Top Control Widget (AOI, Mode, Search Criteria)
         top_widget = QWidget()
@@ -279,7 +297,7 @@ class Sentinel2DownloaderDialog(QDialog):
 
         # Layer combos & file pickers
         self.layer_combo = QgsMapLayerComboBox()
-        self.layer_combo.setFilters(QgsMapLayerProxyModel.PolygonLayer)
+        self.layer_combo.setFilters(_QGS_LAYER_POLYGON)
         self.layer_combo.setEnabled(False)
         aoi_grid.addWidget(self.layer_combo, 1, 0, 1, 2)
 
@@ -404,16 +422,16 @@ class Sentinel2DownloaderDialog(QDialog):
         res_layout.addLayout(table_header_box)
 
         # Splitter between Table and Preview
-        table_preview_splitter = QSplitter(Qt.Horizontal)
+        table_preview_splitter = QSplitter(_QT_HORIZONTAL)
 
         self.scene_table = QTableWidget()
         self.scene_table.setColumnCount(8)
         self.scene_table.setHorizontalHeaderLabels([
             "Select", "Scene ID", "Date", "Satellite", "Cloud %", "Tile", "Baseline / Coll", "AOI Cov %"
         ])
-        self.scene_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.scene_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
-        self.scene_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.scene_table.horizontalHeader().setSectionResizeMode(_QHEADER_RESIZE_CONTENTS)
+        self.scene_table.horizontalHeader().setSectionResizeMode(1, _QHEADER_STRETCH)
+        self.scene_table.setSelectionBehavior(_QVIEW_SELECT_ROWS)
         self.scene_table.itemSelectionChanged.connect(self._on_table_row_selected)
         table_preview_splitter.addWidget(self.scene_table)
 
@@ -424,7 +442,7 @@ class Sentinel2DownloaderDialog(QDialog):
         p_layout.setContentsMargins(4, 4, 4, 4)
         p_layout.addWidget(QLabel("<b>Scene Quick Preview:</b>"))
         self.preview_img_lbl = QLabel("Select a scene to view thumbnail")
-        self.preview_img_lbl.setAlignment(Qt.AlignCenter)
+        self.preview_img_lbl.setAlignment(_QT_ALIGN_CENTER)
         self.preview_img_lbl.setStyleSheet("background: #EAEDED; border: 1px solid #BDC3C7; min-height: 200px;")
         p_layout.addWidget(self.preview_img_lbl)
         self.preview_info_lbl = QLabel("")
@@ -765,8 +783,8 @@ class Sentinel2DownloaderDialog(QDialog):
 
         for row, sc in enumerate(scenes):
             cb_item = QTableWidgetItem()
-            cb_item.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled)
-            cb_item.setCheckState(Qt.Checked if (row == 0 or not is_single) else Qt.Unchecked)
+            cb_item.setFlags(_QT_ITEM_CHECKABLE | _QT_ITEM_ENABLED)
+            cb_item.setCheckState(_QT_CHECKED if (row == 0 or not is_single) else _QT_UNCHECKED)
             self.scene_table.setItem(row, 0, cb_item)
 
             self.scene_table.setItem(row, 1, QTableWidgetItem(sc.get("id", "")))
@@ -808,7 +826,7 @@ class Sentinel2DownloaderDialog(QDialog):
                     data = r.read()
                     pix = QPixmap()
                     pix.loadFromData(data)
-                    self.preview_img_lbl.setPixmap(pix.scaled(250, 250, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                    self.preview_img_lbl.setPixmap(pix.scaled(250, 250, _QT_KEEP_ASPECT, _QT_SMOOTH_TRANSFORM))
             except Exception:
                 self.preview_img_lbl.setText("Preview unavailable")
         else:
@@ -832,13 +850,13 @@ class Sentinel2DownloaderDialog(QDialog):
         for r in range(self.scene_table.rowCount()):
             item = self.scene_table.item(r, 0)
             if item:
-                item.setCheckState(Qt.Checked)
+                item.setCheckState(_QT_CHECKED)
 
     def _clear_selection_rows(self):
         for r in range(self.scene_table.rowCount()):
             item = self.scene_table.item(r, 0)
             if item:
-                item.setCheckState(Qt.Unchecked)
+                item.setCheckState(_QT_UNCHECKED)
 
     def _cancel_active_task(self):
         if self.active_task:
@@ -848,6 +866,16 @@ class Sentinel2DownloaderDialog(QDialog):
 
     def _run_processing(self):
         try:
+            from ..infrastructure.dependency_manager import require_dependencies
+            require_dependencies(
+                ["numpy", "rasterio", "shapely", "pyproj"],
+                algorithm_name="Satellite Imagery Downloader",
+            )
+        except Exception as dep_err:
+            QMessageBox.critical(self, "Missing Dependencies", str(dep_err))
+            return
+
+        try:
             aoi_geo = self._get_active_aoi_geojson()
         except Exception as e:
             QMessageBox.warning(self, "AOI Warning", str(e))
@@ -856,7 +884,7 @@ class Sentinel2DownloaderDialog(QDialog):
         checked_scenes = []
         for r in range(self.scene_table.rowCount()):
             item = self.scene_table.item(r, 0)
-            if item and item.checkState() == Qt.Checked:
+            if item and item.checkState() == _QT_CHECKED:
                 checked_scenes.append(self.found_scenes[r])
 
         if not checked_scenes:

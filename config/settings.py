@@ -61,3 +61,14 @@ FEATURE_OPTIONS_NAMES = [
     "[Index] NDWI (Green - NIR) / (Green + NIR)",
     "[Custom] Band Math Calculator",
 ]
+
+# SpatioSpectral Aggregation Options (pure-Python registry for UI/provider load)
+AGGREGATION_METHODS = [
+    "Median",
+    "Mean",
+    "Max (Deepest)",
+    "Min (Shallowest)",
+    "Weighted Median (R2/RMSE)",
+    "Weighted Mean (R2/RMSE)",
+    "Select Best Scene (High R2 / Low RMSE)",
+]

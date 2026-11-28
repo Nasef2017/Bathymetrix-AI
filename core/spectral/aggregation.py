@@ -9,15 +9,10 @@ from rasterio.enums import Resampling
 # --------------------------------------------------------------------------
 # SPATIOSPECTRAL AGGREGATION OPTIONS REGISTRY
 # --------------------------------------------------------------------------
-AGGREGATION_METHODS = [
-    "Median",
-    "Mean",
-    "Max (Deepest)",
-    "Min (Shallowest)",
-    "Weighted Median (R2/RMSE)",
-    "Weighted Mean (R2/RMSE)",
-    "Select Best Scene (High R2 / Low RMSE)",
-]
+try:
+    from ...config.settings import AGGREGATION_METHODS
+except (ImportError, ValueError):
+    from config.settings import AGGREGATION_METHODS
 
 
 def compute_r2_rmse_weight(r2, rmse):

@@ -254,7 +254,7 @@ class SDBMasterOrchestrator(QgsProcessingAlgorithm):
                 <li><b>Phase 02 — Robust Altimetry Filtering:</b> Outlier rejection on ICESat-2 (ATL24) LiDAR / sonar training data using <b>Linear RANSAC</b>, <b>LS Variance Fit</b>, or <b>Huber Variance Fit</b> with dynamic percentile diagnostic plots.</li>
                 <li><b>Phase 03 — Global Auto-ML & Feature Analysis:</b> Multicollinearity analysis (Pearson / Spearman, Auto-RANSAC, Auto-Random Forest), benchmarks <b>15+ ML models</b> (RF, XGBoost, LightGBM, CatBoost, SVR, MLP, Extra Trees), hyperparameter tuning (Bayesian, Random, Grid), Spatial Block CV, and Ensemble Blending (Average, Median, Stacking, Uncertainty-Weighted Pixel Fusion).</li>
                 <li><b>Phase 04 — Spatial Residual Correction:</b> Zero-Mean Centered Spatial Residual modeling using <b>Leave-One-Out (LOO) Robust Huber Weighting</b> and Smoothed IDW (1 / (d + 1.0)) to eliminate local bias drift, secondary stacked retraining, and generates a <b>95% Confidence Spatial Uncertainty Raster Map</b>.</li>
-                <li><b>Phase 05 — Validation & IHO S-44 Compliance:</b> Evaluates accuracy against unseen validation data (RMSE, R², MAE, Bias, wMAPE), depth-stratified zoning (0–5m, 5–10m, etc.), <b>IHO Order 1a/2 Total Vertical Uncertainty (TVU)</b> compliance check, and automated interactive HTML dashboard generation.</li>
+                <li><b>Phase 05 — Validation & IHO S-44 TVU Assessment:</b> Evaluates accuracy against unseen validation data (RMSE, R², MAE, Bias, wMAPE), depth-stratified zoning (0–5m, 5–10m, etc.), <b>IHO Order 1a/2 Total Vertical Uncertainty (TVU)</b> compliance check, and automated interactive HTML dashboard generation.</li>
             </ul>
 
             <h3 style="color: #117A65; margin-top: 15px; margin-bottom: 5px; border-bottom: 2px solid #117A65; padding-bottom: 3px;">🧽 Output Cleanup & Export</h3>
@@ -308,9 +308,10 @@ class SDBMasterOrchestrator(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterBand(
                 self.COASTAL_BAND,
-                "📡 [1.1] Coastal Band",
+                "📡 [1.1] Coastal Band [Optional]",
                 parentLayerParameterName=self.INPUT_RASTER,
                 defaultValue=1,
+                optional=True,
             )
         )
         self.addParameter(
@@ -340,17 +341,19 @@ class SDBMasterOrchestrator(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterBand(
                 self.NIR_BAND,
-                "🌍 [1] NIR Band",
+                "🌍 [1] NIR Band [Optional]",
                 parentLayerParameterName=self.INPUT_RASTER,
                 defaultValue=8,
+                optional=True,
             )
         )
         self.addParameter(
             QgsProcessingParameterBand(
                 self.SWIR_BAND,
-                "🌍 [1] SWIR Band (For 3 Indices Mask)",
+                "🌍 [1] SWIR Band (For 3 Indices Mask) [Optional]",
                 parentLayerParameterName=self.INPUT_RASTER,
                 defaultValue=11,
+                optional=True,
             )
         )
 
@@ -987,6 +990,11 @@ class SDBMasterOrchestrator(QgsProcessingAlgorithm):
 
 
     def processAlgorithm(self, parameters, context, feedback):
+        from ...infrastructure.dependency_manager import require_dependencies
+        require_dependencies(
+            ["numpy", "pandas", "rasterio", "scipy", "scikit-learn", "joblib", "matplotlib", "gdal"],
+            algorithm_name=self.displayName(),
+        )
         from ...core.pipeline import run_master_pipeline
 
         return run_master_pipeline(self, parameters, context, feedback)
