@@ -1,0 +1,222 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2.1 Satellite Imagery Downloader (Sentinel-2A &amp; Landsat-8/9)</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="../README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>2.1 Satellite Imagery Downloader (Sentinel-2A &amp; Landsat-8/9)</h1>
+<p><code>sdb_tools:sentinel2_imagery_downloader</code> · 2. Data Acquisition &amp; Datum</p>
+<h2>Purpose and appropriate use</h2>
+<p>Find and prepare Sentinel-2A or Landsat-8/9 surface-reflectance scenes or temporal median composites over an AOI.</p>
+<h2>Data contract</h2>
+<p>At least one AOI polygon or extent, date interval and output directory. The polygon takes precedence if both are supplied. AOI is transformed to WGS84 for STAC search; output uses a selected projected target grid. Verify source scale/offset and returned metadata; physical reflectance is dimensionless. No vertical datum applies to reflectance/masks.</p>
+<p>Required/optional status below is the QGIS definition. Operational conditions in the interaction section take precedence when enabling a branch. Unknown scale, datum or CRS must be resolved from source metadata; the code cannot reconstruct missing provenance.</p>
+<h2>Exact parameters</h2>
+<table>
+<thead>
+<tr>
+  <th>Name</th>
+  <th>Interface description</th>
+  <th>Type</th>
+  <th>Default</th>
+  <th>Optional / advanced</th>
+  <th>Bounds or options / parent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>AOI_POLYGON</td>
+  <td>Area of Interest Polygon (Vector Layer)</td>
+  <td>source</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>AOI_EXTENT</td>
+  <td>Area of Interest Extent (Alternative if Polygon layer not used)</td>
+  <td>extent</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>MODE</td>
+  <td>Operational Mode</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: 1. Single Scene (Best Available Scene); 1: 2. Temporal Median Composite (Multi-Scene Stack)</td>
+</tr>
+<tr>
+  <td>START_DATE</td>
+  <td>Start Date (YYYY-MM-DD)</td>
+  <td>string</td>
+  <td>2023-06-01</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>END_DATE</td>
+  <td>End Date (YYYY-MM-DD)</td>
+  <td>string</td>
+  <td>2023-06-30</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>MAX_CLOUD</td>
+  <td>Maximum Scene Cloud Cover (%)</td>
+  <td>number</td>
+  <td>10.0</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>PLATFORM</td>
+  <td>Satellite Platform Filter</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: Sentinel-2A; 1: Landsat-8; 2: Landsat-9; 3: Landsat-8 &amp; Landsat-9 (Combined)</td>
+</tr>
+<tr>
+  <td>MIN_COVERAGE</td>
+  <td>Minimum AOI Spatial Coverage (%)</td>
+  <td>number</td>
+  <td>50.0</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>MAX_SCENES</td>
+  <td>Maximum Number of Scenes to Query</td>
+  <td>number</td>
+  <td>20</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>TARGET_RES</td>
+  <td>Target Spatial Resolution</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: Optimal Sensor Resolution (10m for S2A, 30m for Landsat); 1: 10 meters; 2: 20 meters; 3: 30 meters</td>
+</tr>
+<tr>
+  <td>WATER_ONLY</td>
+  <td>Water-Only Output (Mask Land Pixels to NoData)</td>
+  <td>boolean</td>
+  <td>false</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>WATER_METHOD</td>
+  <td>Water Masking Method</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: Smart Hybrid (SCL/QA + NDWI/MNDWI + Cloud Mask); 1: SCL / QA_PIXEL Water Classification Only; 2: NDWI Spectral Mask (Green - NIR); 3: MNDWI Spectral Mask (Green - SWIR1)</td>
+</tr>
+<tr>
+  <td>WATER_MODE</td>
+  <td>Water Mask Strictness / Sensitivity</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: Permissive (Coastal &amp; Turbid Reef Friendly); 1: Strict (High-Consensus Only)</td>
+</tr>
+<tr>
+  <td>WATER_OCCURRENCE_THRESHOLD</td>
+  <td>Temporal Water Occurrence Threshold (%) [Composite Only]</td>
+  <td>number</td>
+  <td>50.0</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>SAVE_QUALITY_RASTERS</td>
+  <td>Export Ancillary Quality Rasters (Valid Count, Temp Std, Water Occurrence)</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>OUTPUT_DIR</td>
+  <td>Output Directory</td>
+  <td>folderDestination</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>LOAD_LAYERS</td>
+  <td>Automatically Load Output Rasters into QGIS Map Canvas</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+</tbody>
+</table>
+<h2>Interactions and parameter selection</h2>
+<p>MODE changes single-scene versus composite operations. PLATFORM indices identify Sentinel-2A, Landsat-8, Landsat-9 or combined Landsat; requested legacy 2B/2C strings fall back to 2A in code. TARGET_RES resamples sources without adding detail. WATER_ONLY, WATER_METHOD, WATER_MODE and occurrence threshold determine masks; SAVE_QUALITY_RASTERS gates count/std products. LOAD_LAYERS affects QGIS display, not science.</p>
+<h2>Implemented processing</h2>
+<p>Validate AOI/date/platform → search STAC → filter cloud/coverage/count → read source bands and scale to physical reflectance → align/clip → process a scene or valid-value temporal median → optional water-only masking/quality rasters → save metadata and optionally load layers.</p>
+<p>Equations and symbol definitions: <a href="../Methodology.html">Methodology — Reflectance features and masks</a>. The normative branch is <code>process_single_scene / process_temporal_median_composite</code>; this manual does not infer accuracy from the method name.</p>
+<h2>Outputs and interpretation</h2>
+<p>These are primary implemented filenames/templates, not a guarantee that every optional output exists. <code>&lt;...&gt;</code> denotes a source-derived substitution, not a literal directory name.</p>
+<table>
+<thead>
+<tr>
+  <th>Filename / template</th>
+  <th>Location</th>
+  <th>Contents and interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>&lt;clean_base&gt;_&lt;mode_str&gt;.tif</td>
+  <td>OUTPUT_DIR</td>
+  <td>Single-scene prepared reflectance; exact substituted names follow source metadata.</td>
+</tr>
+<tr>
+  <td><prefix><em><start></em><end>_&lt;mode_tag&gt;.tif</td>
+  <td>OUTPUT_DIR</td>
+  <td>Temporal median reflectance, not bathymetry.</td>
+</tr>
+<tr>
+  <td><prefix><em><start></em><end>_ValidCount.tif; _TemporalStd.tif; _WaterOccurrence.tif; _WaterMask.tif</td>
+  <td>OUTPUT_DIR</td>
+  <td>Conditional quality/support products. Each suffix replaces the final suffix of the same prefix/date stem; counts, reflectance std, water occurrence and mask have different units.</td>
+</tr>
+<tr>
+  <td><prefix><em><start></em><end>_Processing_Metadata.json</td>
+  <td>OUTPUT_DIR</td>
+  <td>Acquisition/processing provenance; single-scene variant includes scene date and ID.</td>
+</tr>
+</tbody>
+</table>
+<h3>Declared QGIS output definitions</h3>
+<table>
+<thead>
+<tr>
+  <th>Output key</th>
+  <th>Description</th>
+  <th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>OUTPUT_DIR</td>
+  <td>Output Directory</td>
+  <td>outputFolder</td>
+</tr>
+<tr>
+  <td>OUTPUT_RASTER</td>
+  <td>Primary Reflectance GeoTIFF</td>
+  <td>outputRaster</td>
+</tr>
+</tbody>
+</table>
+<h2>Assumptions, limitations and common failures</h2>
+<p>No eligible scenes, wrong AOI/date, cloud/coverage limits too strict, STAC/asset/network failures, certificate-chain/proxy errors and insufficient valid composite observations. Do not disable certificate verification; distinguish network failure from an empty scientifically eligible result.</p>
+<p><a href="../Tools.html">Back to public tool inventory</a></p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

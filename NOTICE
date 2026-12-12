@@ -1,0 +1,29 @@
+Bathymetrix-AI
+Copyright (C) 2024-2026 Mohamed Aly Nasef <eng.m.nasef2017@gmail.com>
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version (GPL-3.0-or-later). See the LICENSE file for the full license text.
+
+Relicensing & Authorship Provenance Notice:
+-------------------------------------------
+Bathymetrix-AI (this integrated distribution, v9.0+) incorporates components
+from:
+
+1. Bathymetrix-AI (earlier standalone QGIS releases up to v8.2)
+   Author: Mohamed Aly Nasef <eng.m.nasef2017@gmail.com>
+   Prior License: Apache License, Version 2.0 (preserved in LICENSES/Apache-2.0.txt).
+   Historical Apache-2.0 releases remain governed by the terms under which they
+   were distributed. As sole copyright holder, Mohamed Aly Nasef distributes
+   the integrated codebase under GPL-3.0-or-later for QGIS/PyQt6 compatibility.
+
+2. Integrated Studio Workflow & Map Experience
+   Author: Mohamed Aly Nasef <eng.m.nasef2017@gmail.com>
+   Prior License: author-issued scientific research license, version 1.0.
+   Integrated and relicensed as part of Bathymetrix-AI under GPL-3.0-or-later
+   by sole copyright holder Mohamed Aly Nasef.
+
+3. Bundled Third-Party Frontend & Scientific Dependencies
+   Compatible BSD-3-Clause and FOSS third-party notices are retained intact in
+   THIRD_PARTY_NOTICES.md and LICENSES/.

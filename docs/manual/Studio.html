@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio workflow and controls</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>Studio workflow and controls</h1>
+<p>Studio provides a guided interface for the scientific processing engine. Its stages are Study area, Water clarity, Imagery &amp; sources, Reference points, Shallow water, Processing, Control points, and Reports &amp; validation. Choose the intended inputs and accept reviewed products before moving to dependent stages.</p>
+<h2>Study area and water clarity</h2>
+<p>Draw or import the study polygon and check its extent and processing UTM CRS. Select the study period. Review NOAA VIIRS monthly Kd490 ranking and valid coverage to identify suitable periods; Kd490 is an attenuation coefficient in m⁻¹, not a depth observation or a local guarantee of optical suitability. Inspect the imagery itself for clouds, turbidity, glint and bottom visibility.</p>
+<h2>Imagery and sources</h2>
+<p>Search the supported services or import compatible local imagery/composites. Confirm the sensor, date, band roles, physical reflectance scale and NoData. Review monthly composites and retain the intended periods. RGB previews and map display changes do not alter the scientific source values. Complete spectral preparation before processing; an RGB-only preview does not supply every predictor band.</p>
+<h2>Reference points</h2>
+<p>Choose ICESat-2 acquisition through SlideRule or local InSitu reference points. For SlideRule, use the header connection status and the documented GitHub authentication route. Review the query dates, downloaded confidence threshold, spatial coverage and available observations before accepting. A date-only end selection applies to the relevant acquisition interval; inspect the saved point review and query provenance.</p>
+<p>For local points, select the coordinate and level fields, explicit CRS, vertical reference and sign convention. CSV inputs require coordinate fields and CRS. The implemented normalization options are signed elevation, positive-down depth and automatic underwater sign handling. Positive-down values are negated; automatic underwater handling uses minus the absolute value. InSitu training weights equal one, and ICESat-style confidence/date filtering is disabled for that source kind. Review import audit/rejected rows and conversion provenance.</p>
+<p>Studio writes signed-elevation/EGM2008 tags in Stage 3. Imported/control routes using MSL do not apply an additional geoid-to-EGM2008 separation. Check the selected vertical route and provenance before combining sources; a raster tag records the software's target convention and cannot supply missing survey datum information.</p>
+<h2>Shallow water</h2>
+<p>Generate and review water/OSW candidates for accepted imagery. Inspect boundaries on the source image and choose the intended processing domain. Accept the selected products before processing. Changing a domain or source selection invalidates dependent results and requires review again. These masks define prediction support; they are not independent bathymetric measurements.</p>
+<h2>Processing controls</h2>
+<table>
+<thead>
+<tr>
+  <th>Control</th>
+  <th>Default</th>
+  <th>Options/range</th>
+  <th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>B2/B3 point data filter</td>
+  <td>On</td>
+  <td>On/Off</td>
+  <td>Per-composite Huber-variance screening; changing it requires new training. Valid features/domain checks remain active when Off.</td>
+</tr>
+<tr>
+  <td>Spatial median</td>
+  <td>3 × 3</td>
+  <td>3 × 3, 5 × 5, 7 × 7</td>
+  <td>Spatial smoothing of each monthly predicted map. This is distinct from fusion across periods.</td>
+</tr>
+<tr>
+  <td>Slope limit</td>
+  <td>35°</td>
+  <td>0–90°, one decimal</td>
+  <td>Excludes steep cells using the implemented slope operation. Zero disables this slope path.</td>
+</tr>
+<tr>
+  <td>Download minimum confidence</td>
+  <td>0.90</td>
+  <td>0–1, step 0.01</td>
+  <td>ICESat download eligibility; separate from later review filtering.</td>
+</tr>
+<tr>
+  <td>Review confidence</td>
+  <td>0.90 at initialization</td>
+  <td>0–1; review slider maps the available confidence interval</td>
+  <td>Changes accepted ICESat point selection. Inspect current review state and source threshold.</td>
+</tr>
+</tbody>
+</table>
+<p>Studio uses the sensor-specific log-feature recipe and Median fusion of all accepted period SDB maps. Sunglint correction is disabled in this workflow. The model-development settings are specified in <a href="Methodology.html">Methodology</a>; Toolbox options should not be assumed to apply to Studio.</p>
+<p>Start processing and monitor the phase/status display and Process Log. Open the accepted Combined Median map or an individual final monthly map from the output selector. The map legend describes displayed values; changing display style does not change calculated elevations. When only median/slope controls change, “Apply filters · reuse raw SDB” can reuse the existing raw predictions. Review the newly generated final map and its recorded filtering settings.</p>
+<p>Median smoothing does not remove the original invalid footprint. The slope filter estimates derivatives using nearest-valid filling, then keeps only originally valid eligible cells. Stair-stepped shoreline boundaries are therefore compatible with a functioning median/slope pipeline. Compare raw, median and final products rather than judging filter execution from a rendered boundary alone.</p>
+<h2>Control-point correction</h2>
+<p>Select the accepted Combined Median or a final monthly Stage 3 baseline. Add control observations, map coordinate/level fields, select the sign/datum route and confirm metre units. Review the valid control/raster pairs before correction. Mean Vertical Shift and Spatial correction (GPR/RBF) are initially enabled; at least one must be selected. At least five valid pairs are required by Studio correction.</p>
+<p>Preview the candidate correction, inspect paired residuals and accept the intended result. Distinguish the corrected SDB from total correction, constant mean-shift and spatial residual surfaces: only a corrected SDB is a full bathymetric prediction. Controls used in correction should be identified as calibration data when interpreting later validation.</p>
+<h2>Reports, storage and project lifecycle</h2>
+<p>Select validation observations and compatible datum/sign settings. Review sampled pairs, summary metrics, depth coverage, plots and any fallback messages. Export the intended map/report products together with their provenance and linked resources.</p>
+<p>New Studio projects use the phase-first <a href="Outputs.html">output layout</a>. Existing unmarked projects retain their paths. Open the saved project file normally; the application opens supported older project data through its native compatibility readers. Incomplete point metadata is reported as a load error rather than allowing a Qt callback to fail during restoration.</p>
+<p>Pause requests take effect at supported checkpoints. Wait for the actual Paused state, then Resume or Cancel. A third-party fit/read may need to return before pausing. Safe data checkpoints can be reused when inputs remain compatible; unsupported fitted objects are recomputed. Cancelled partial products are not complete outputs. Keep the project and checkpoint data together for supported reopening/resume.</p>
+<p>Reset is scoped to the selected step and marks dependent results stale for review. Step 2 includes its monthly/imported composites. Confirm the listed owned outputs before committing; original external source files are not a substitute for project-managed products. The transaction supports recovery if interrupted. See <a href="Troubleshooting.html">Troubleshooting</a> for missing/stale results.</p>
+<p>The map uses OSM-based services with the required attribution; availability depends on network and rendering support. A QGIS canvas fallback is available when the web map renderer is unavailable. Eight interface languages are supported: English, Arabic, French, Kiswahili, Japanese, Chinese, Italian and Greek.</p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

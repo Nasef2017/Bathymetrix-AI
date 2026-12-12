@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bathymetrix-AI v9.0 user and scientific manual</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>Bathymetrix-AI v9.0 user and scientific manual</h1>
+<p>Bathymetrix-AI is a QGIS toolkit for Satellite-Derived Bathymetry and coastal dynamics. It combines multispectral surface reflectance with ICESat-2 or other reference observations to support bathymetric modelling, post-inversion aggregation, spatial refinement and scientific assessment.</p>
+<p>This manual describes the latest supplied public v9.0 release for QGIS 4.x and bundled Python 3.12. It covers the guided Studio workflow and all 15 public Processing tools, with exact tool-specific parameter names, defaults, ranges and options.</p>
+<p>The scientific background is <a href="https://www.mdpi.com/2072-4292/18/23/4182">Nasef et al. (2026), Multi-Temporal Sentinel-2/ICESat-2 Bathymetry Using Post-Inversion Aggregation and Spatial Residual Correction</a>, DOI <a href="https://doi.org/10.3390/rs18234182">10.3390/rs18234182</a>. Use the workflow/settings described here when reporting this software version. The published study and the individual implemented workflows have defined differences, including sunglint correction, feature settings and aggregation controls.</p>
+<h2>Read the manual</h2>
+<table>
+<thead>
+<tr>
+  <th>Section</th>
+  <th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><a href="Installation.html">Installation</a></td>
+  <td>QGIS setup, dependencies and connections</td>
+</tr>
+<tr>
+  <td><a href="Quick_Start.html">Quick start</a></td>
+  <td>Select inputs, process and inspect results</td>
+</tr>
+<tr>
+  <td><a href="User_Guide.html">Task-oriented guide</a></td>
+  <td>Plan single-scene, multi-scene, multi-year and assessment tasks</td>
+</tr>
+<tr>
+  <td><a href="Studio.html">Studio</a></td>
+  <td>Guided stages, controls, review, processing and storage</td>
+</tr>
+<tr>
+  <td><a href="Tools.html">Tool and parameter reference</a></td>
+  <td>All 15 public tools and exact interface definitions</td>
+</tr>
+<tr>
+  <td><a href="Methodology.html">Scientific methodology</a></td>
+  <td>Implemented steps, equations, symbols and method boundaries</td>
+</tr>
+<tr>
+  <td><a href="Outputs.html">Outputs</a></td>
+  <td>Filenames, folders, contents, units and interpretation</td>
+</tr>
+<tr>
+  <td><a href="Validation.html">Scientific validation</a></td>
+  <td>Reference roles, metrics, uncertainty and assessment limits</td>
+</tr>
+<tr>
+  <td><a href="Troubleshooting.html">Troubleshooting</a></td>
+  <td>Symptoms, checks and corrective actions</td>
+</tr>
+<tr>
+  <td><a href="Dependencies.html">Dependencies</a></td>
+  <td>Complete declared dependency registry</td>
+</tr>
+<tr>
+  <td><a href="Developer.html">Developer/API reference</a></td>
+  <td>Processing entry points and implementation boundaries</td>
+</tr>
+<tr>
+  <td><a href="References.html">Scientific references</a></td>
+  <td>Existing citation identifiers, DOI links and method support</td>
+</tr>
+</tbody>
+</table>
+<h2>Choose the workflow</h2>
+<p>Use Studio for a guided project with accepted period imagery/reference points, Median fusion and optional control-point correction. Use the Processing Toolbox to set individual phase parameters or run a masterflow. Single-Scene handles one scene; SpatioSpectral performs separate scene inversions then fusion; Spatiotemporal fits a shared model with year as a predictor. Data-acquisition and datum tools prepare observations; post-processing tools compare scenarios, map errors and assess coastal changes.</p>
+<p>Select inputs with known reflectance scale, band order, CRS, vertical reference and sign. Review masks and reference coverage before modelling. Interpret prediction quality through the appropriate validation observations, metrics and scientific context.</p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

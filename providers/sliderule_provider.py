@@ -192,6 +192,14 @@ class SlideRuleProvider(BaseATL24Provider):
         matched_granule_count = 0
 
         for idx, (start_chunk, end_chunk) in enumerate(chunks):
+            try:
+                from Bathymetrix_AI.core.execution_control import check_execution_checkpoint as _chk_cp
+            except (ImportError, ValueError):
+                from core.execution_control import check_execution_checkpoint as _chk_cp
+            try:
+                _chk_cp(feedback, f"SlideRule ATL24 · Chunk {idx+1}/{len(chunks)}")
+            except InterruptedError:
+                break
             if feedback and feedback.isCanceled():
                 break
             chunk_t0_str = start_chunk.strftime("%Y-%m-%dT%H:%M:%SZ")

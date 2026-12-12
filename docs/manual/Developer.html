@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Developer and API reference</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>Developer and API reference</h1>
+<p>The QGIS Processing interface is the stable public automation entry point. Provider ID is <code>sdb_tools</code>; the <a href="Tools.html">tool reference</a> lists the 15 registered IDs, their parameter keys, exact defaults and declared outputs. The provider registration is <code>qgis_interface/provider.py:SdbProvider.loadAlgorithms</code>.</p>
+<h2>Main implementation boundaries</h2>
+<table>
+<thead>
+<tr>
+  <th>Interface/workflow</th>
+  <th>Implementation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Phase 01</td>
+  <td>core/processing/preprocess.py:run_phase01_preprocessing</td>
+</tr>
+<tr>
+  <td>Phase 02</td>
+  <td>core/processing/filtering.py:run_phase02_filtering</td>
+</tr>
+<tr>
+  <td>Phase 03</td>
+  <td>core/ml/trainers.py:run_phase03_initial_modeling</td>
+</tr>
+<tr>
+  <td>Phase 04</td>
+  <td>core/ml/evaluators.py:run_phase04_spatial_retraining</td>
+</tr>
+<tr>
+  <td>Phase 05</td>
+  <td>core/processing/reporting.py:run_phase05_reporting</td>
+</tr>
+<tr>
+  <td>Single-Scene</td>
+  <td>core/pipeline.py:run_master_pipeline</td>
+</tr>
+<tr>
+  <td>SpatioSpectral</td>
+  <td>core/spectral/spatiospectral_runner.py:SpatioSpectralSDBRunner</td>
+</tr>
+<tr>
+  <td>Spatiotemporal</td>
+  <td>core/temporal/data_scanner.py:TemporalDataScanner; spatiotemporal_runner.py:SpatiotemporalSDBRunner</td>
+</tr>
+<tr>
+  <td>Fusion</td>
+  <td>core/spectral/aggregation.py:spatiospectral_aggregate</td>
+</tr>
+<tr>
+  <td>Studio scientific processing</td>
+  <td>core/studio_adapters/stage3_engine.py:run_saved_project</td>
+</tr>
+<tr>
+  <td>Studio additive correction</td>
+  <td>core/studio_adapters/spatial_correction.py:run</td>
+</tr>
+<tr>
+  <td>Shared feature/protocol definitions</td>
+  <td>core/ml/scientific_protocol.py</td>
+</tr>
+<tr>
+  <td>Layout resolution</td>
+  <td>core/studio_adapters/runtime_paths.py</td>
+</tr>
+<tr>
+  <td>Dependency definitions</td>
+  <td>infrastructure/dependency_manager.py:DEPENDENCY_SPECS</td>
+</tr>
+</tbody>
+</table>
+<p>Interface parameters can be inherited or translated by an orchestrator before reaching a modular routine. Use the actual target algorithm's definitions rather than importing defaults from another workflow. Processing return dictionaries can contain conditional keys and paths beyond explicitly declared QGIS outputs; handle absent optional values explicitly and inspect returned primary paths.</p>
+<p>Standalone core functions use internal contracts, not a general third-party stable API. Their inputs can include QGIS context/layers/feedback, model and raster metadata and workflow state. The <code>return_live_models</code> keyword in Phase 03 exists for internal in-memory handoff to the temporal runner; exported model artifacts are not loaded to implement resume.</p>
+<p>The saved Studio project uses project.json plus source/provenance and accepted-selection records. Layout resolution supports existing unmarked projects and new marked layout-2 projects. Do not infer the layout from one folder name, rewrite absolute scientific references casually, or deserialize arbitrary model/project objects. Supported runtime paths and safe data checkpoints define the application contract.</p>
+<p>The source files/functions listed above identify the implementation boundaries for maintenance and integration.</p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

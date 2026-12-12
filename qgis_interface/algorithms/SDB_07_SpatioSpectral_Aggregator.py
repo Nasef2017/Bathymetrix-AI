@@ -476,16 +476,31 @@ class PostSpatioSpectralAggregator(QgsProcessingAlgorithm):
                 if len(direct_tifs) < 2:
                     sdb_src_folder = os.path.join(scen_out, "_Period_SDB_Inputs")
                     os.makedirs(sdb_src_folder, exist_ok=True)
-                    scene_dirs = sorted([d for d in os.listdir(workspace) if d.startswith("Scene_") and os.path.isdir(os.path.join(workspace, d))])
+
+                    def _scene_num(folder_name):
+                        m = _re.search(r"Scene_?(\d+)", folder_name, _re.IGNORECASE)
+                        return int(m.group(1)) if m else 999999
+
+                    scene_dirs = sorted(
+                        [d for d in os.listdir(workspace) if d.startswith("Scene_") and os.path.isdir(os.path.join(workspace, d))],
+                        key=_scene_num,
+                    )
                     for i_s, sd in enumerate(scene_dirs, start=1):
                         p3_dir = os.path.join(workspace, sd, "Phase_03_Initial_Modeling")
-                        for cand_n in ["3_Initial_Global_Depth.tif", "3_Initial_Global_Depth_Cleaned.tif"]:
+                        for cand_n in [
+                            "3_Initial_Global_Depth.tif",
+                            "3_Initial_Global_Depth_Cleaned.tif",
+                            "3_Initial_Global_Depth_NoPositives.tif",
+                            "3_Initial_Global_Depth_SlopeFiltered.tif",
+                            "3_Initial_Global_Depth_OSW_Clipped.tif",
+                        ]:
                             cp = os.path.join(p3_dir, cand_n)
                             if os.path.exists(cp):
                                 shutil.copy2(cp, os.path.join(sdb_src_folder, f"T{i_s}_{sd}.tif"))
                                 break
 
                 bench_alg = TemporalScenarioBenchmark()
+                bench_alg.initAlgorithm()
                 bench_params = {
                     "INPUT_SDB_FOLDER": sdb_src_folder,
                     "INPUT_TEST": test_lyr,
@@ -603,16 +618,27 @@ class PostSpatioSpectralAggregator(QgsProcessingAlgorithm):
             if depth_map:
                 p3_depth_maps.append(depth_map)
                 valid_scenes.append(scene_folder)
+                p1_dir = os.path.join(scene_path, "Phase_01_Preprocessing")
+                mask_candidates = [
+                    os.path.join(p1_dir, "08_Combined_Prediction_Mask.tif"),
+                    os.path.join(p1_dir, "06_Final_OSW_Mask.tif"),
+                    os.path.join(p1_dir, "01_Land_Water_Mask.tif"),
+                    os.path.join(p1_dir, "01_Water_Mask.tif"),
+                ]
+                chosen_mask = next((m for m in mask_candidates if os.path.exists(m)), None)
+                if not chosen_mask:
+                    mask_files = sorted(glob.glob(os.path.join(p1_dir, "*Mask*.tif")))
+                    chosen_mask = mask_files[0] if mask_files else None
+                if chosen_mask:
+                    p1_masks.append(chosen_mask)
+                else:
+                    p1_masks.append(None)
+                    feedback.pushInfo(f"Missing mask for {scene_folder}.")
             else:
                 feedback.pushInfo(f"Missing depth map for {scene_folder}.")
 
-            # Find Mask & OSW Polygon
+            # Find OSW Polygon
             p1_dir = os.path.join(scene_path, "Phase_01_Preprocessing")
-            mask_files = glob.glob(os.path.join(p1_dir, "*Mask*.tif"))
-            if mask_files:
-                p1_masks.append(mask_files[0])
-            else:
-                feedback.pushInfo(f"Missing mask for {scene_folder}.")
 
             osw_poly_candidates = (
                 glob.glob(os.path.join(p1_dir, "*OSW*.gpkg"))
@@ -683,8 +709,11 @@ class PostSpatioSpectralAggregator(QgsProcessingAlgorithm):
             shutil.copy2(best_depth_map, aggregated_depth_path)
 
             feedback.pushInfo("Copying mask for the best scene...")
-            if p1_masks and best_idx < len(p1_masks):
-                shutil.copy2(p1_masks[best_idx], aggregated_mask_path)
+            best_mask = p1_masks[best_idx] if best_idx < len(p1_masks) else None
+            if best_mask and os.path.exists(best_mask):
+                shutil.copy2(best_mask, aggregated_mask_path)
+            else:
+                feedback.pushInfo("Best scene has no water mask; skipping mask copy.")
         else:
             feedback.pushInfo(f"Aggregating using method: {agg_method}...")
             agg_kwargs = {"method": agg_method, "feedback": feedback}
@@ -693,9 +722,12 @@ class PostSpatioSpectralAggregator(QgsProcessingAlgorithm):
 
             spatiospectral_aggregate(p3_depth_maps, aggregated_depth_path, **agg_kwargs)
 
-            feedback.pushInfo("Generating aggregated intersection mask...")
-            if p1_masks:
-                spatiospectral_mask_intersection(p1_masks, aggregated_mask_path, feedback=feedback)
+            valid_masks = [m for m in p1_masks if m and os.path.exists(m)]
+            if valid_masks:
+                feedback.pushInfo("Generating aggregated intersection mask...")
+                spatiospectral_mask_intersection(valid_masks, aggregated_mask_path, feedback=feedback)
+            else:
+                feedback.pushInfo("No scene water masks found; skipping aggregated intersection mask.")
 
         feedback.pushInfo(f"Aggregation complete. Output saved to: {aggregated_depth_path}")
 
@@ -855,35 +887,42 @@ class PostSpatioSpectralAggregator(QgsProcessingAlgorithm):
                     adaptive_train_layer = clean_vecs[0]
                     feedback.pushInfo(f"Auto-discovered Phase 04 Training Points: {os.path.basename(adaptive_train_layer)}")
 
-            # Prepare parameters matching SpatioSpectral Flow
+            # Prepare parameters matching SDB_04_Spatial_Retraining (sdb_phase4_adaptive)
+            ui_stack = self.parameterAsEnums(parameters, self.STACK_COMPONENTS_P4, context)
+            if not ui_stack:
+                ui_stack = [0, 1]
+            p4_thresh_idx = self.parameterAsEnum(parameters, self.FEATURE_CORR_THRESHOLD_P4, context)
             p4_params = {
-                "INPUT_POINTS": adaptive_train_layer,
-                "FIELD_DEPTH": adaptive_depth_field,
-                "INPUT_DEPTH_MAP": aggregated_depth_path,
+                "INPUT_GLOBAL_RASTER": aggregated_depth_path,
+                "INPUT_ORIGINAL_FEAT": aggregated_depth_path,
+                "INPUT_TRAIN": adaptive_train_layer,
+                "FIELD_TRAIN": adaptive_depth_field,
+                "STACK_COMPONENTS": [int(x) + 1 for x in ui_stack],
                 "OUTPUT_FOLDER": p4_dir,
+                "LOG_FILE": agg_log_path,
                 "KNN_NEIGHBORS": self.parameterAsInt(parameters, self.KNN_NEIGHBORS, context),
                 "MAX_GPR_SAMPLES": self.parameterAsInt(parameters, self.MAX_GPR_SAMPLES, context),
+                "RESIDUAL_INTERP_METHOD": self.parameterAsEnum(parameters, self.RESIDUAL_INTERP_METHOD, context),
                 "SPATIAL_CV": self.parameterAsBool(parameters, self.SPATIAL_CV_P4, context),
                 "ENABLE_DEPTH_VARIANCE_CORR": self.parameterAsBool(parameters, self.ENABLE_DEPTH_VARIANCE_CORR_P4, context),
                 "ENABLE_SPATIAL_RESIDUAL_CORR": self.parameterAsBool(parameters, self.ENABLE_SPATIAL_RESIDUAL_CORR_P4, context),
                 "FEATURE_CORR_METHOD": self.parameterAsEnum(parameters, self.FEATURE_CORR_METHOD_P4, context),
-                "FEATURE_CORR_THRESHOLD": self.parameterAsEnum(parameters, self.FEATURE_CORR_THRESHOLD_P4, context),
+                "FEATURE_CORR_THRESHOLD": (p4_thresh_idx - 1) if p4_thresh_idx > 0 else 2,
+                "SCORE_SELECTION_STRATEGY": self.parameterAsEnum(parameters, self.SCORE_SELECTION_STRATEGY, context),
+                "SCORE_METRICS": self.parameterAsEnums(parameters, self.SCORE_METRICS, context),
+                "SCORE_CUSTOM_CONFIG": self.parameterAsString(parameters, self.SCORE_CUSTOM_CONFIG, context),
             }
             if aggregated_mask_path and os.path.exists(aggregated_mask_path):
                 p4_params["INPUT_MASK"] = aggregated_mask_path
 
-            try:
-                from ...core.ml.evaluators import run_phase04_spatial_retraining
-            except (ImportError, ValueError):
-                from core.ml.evaluators import run_phase04_spatial_retraining
-
-            p4 = run_phase04_spatial_retraining(
-                self,
+            p4 = processing.run(
+                "sdb_tools:sdb_phase4_adaptive",
                 p4_params,
+                is_child_algorithm=True,
                 context=context,
                 feedback=feedback,
             )
-            raw_p4_depth = p4["OUTPUT_FINAL"]
+            raw_p4_depth = p4.get("OUTPUT_FINAL")
 
             if raw_p4_depth and os.path.exists(raw_p4_depth):
                 if en_max_d or apply_slope or remove_pos:
@@ -1086,3 +1125,10 @@ class PostSpatioSpectralAggregator(QgsProcessingAlgorithm):
             "OUTPUT_DEPTH": p4_final_depth if (enable_adaptive and p4_final_depth) else aggregated_depth_path,
             "OUTPUT_FOLDER": out_folder,
         }
+
+    def createCustomParametersWidget(self, parent=None):
+        try:
+            from ..execution_dialog import create_controllable_dialog
+        except (ImportError, ValueError):
+            from qgis_interface.execution_dialog import create_controllable_dialog
+        return create_controllable_dialog(self, parent)

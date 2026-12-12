@@ -1,112 +1,81 @@
 [general]
 name=Bathymetrix-AI
-qgisMinimumVersion=3.22
+qgisMinimumVersion=4.0
 qgisMaximumVersion=4.99
-version=8.2
+version=9.0
+license=GPL-3.0-or-later
 author=Mohamed Aly Nasef
 email=Eng.m.nasef2017@gmail.com
-description=A professional QGIS research toolkit for Satellite-Derived Bathymetry (SDB), integrating Sentinel-2A and Landsat-8/9 STAC imagery downloading & temporal compositing, multispectral SDB modeling, and ICESat-2 LiDAR (SlideRule Earth / NASA Earthdata / NSIDC) via Auto-ML. Downloading ICESat-2 ATL24 data through SlideRule requires GitHub authentication. All other Bathymetrix-AI processing tools remain accessible without authentication.
-
-
-about=<h3>Bathymetrix-AI: Advanced SDB Toolkit & Coastal Dynamics</h3>
-    <p><b>Bathymetrix-AI</b> is a professional QGIS research toolkit for Satellite-Derived Bathymetry (SDB) and accuracy assessment. The toolkit integrates multispectral satellite imagery with ICESat-2 (ATL24) LiDAR bathymetry through a modular and adaptive Machine Learning framework. It automates the end-to-end SDB processing pipeline while maintaining full control over data quality, model selection, spatial refinement, uncertainty estimation, and scientific validation.</p>
-    
-    <p><b>🔬 Scientific Methodology — Core 5-Phase System (SDB Single Masterflow):</b></p>
-    <p>The SDB Single Masterflow is the core SDB workflow of Bathymetrix-AI, providing a complete end-to-end processing pipeline for a single satellite scene: <b>Phase 01 → Phase 02 → Phase 03 → Phase 04 → Phase 05</b></p>
+description=Satellite-Derived Bathymetry (SDB) and coastal dynamics in QGIS: guided Studio, satellite and ICESat-2 data access, automated machine learning, multi-scene and multi-year modeling, spatial correction and validation.
+about=<h3>Bathymetrix-AI v9.0 — Satellite-Derived Bathymetry &amp; Coastal Dynamics</h3>
+    <p>Bathymetrix-AI is an open-source QGIS toolkit for Satellite-Derived Bathymetry (SDB) and coastal dynamics. It combines multispectral satellite imagery with ICESat-2 bathymetry or other reference depth measurements to estimate water depths in optically shallow areas. It supports the complete workflow, from data acquisition to independent validation.</p>
+    <p><b>Developed by Mohamed Aly Nasef.</b> Choose the guided Studio or the 15 public Processing Toolbox tools.</p>
+    <h4>Bathymetrix-AI Studio</h4>
     <ul>
-        <li><b>Phase 01: Advanced Pre-processing:</b> Prepares the satellite imagery for bathymetric modeling by isolating the aquatic domain, reducing radiometric interference, and generating depth-sensitive spectral features:
-            <ul>
-                <li><i>Sun-Glint Removal:</i> Removes surface reflections using the Hedley model, with robust handling of NaN and Inf values for processing stability.</li>
-                <li><i>Water Segmentation:</i> Uses NDWI, MNDWI, and NWI together with adaptive thresholding to isolate the aquatic domain.</li>
-                <li><i>Deep Water OSW Filtering:</i> Identifies and removes deep-water areas unsuitable for optically derived bathymetry using an advanced multi-method engine: (1) <b>Automated Knee-Point Extinction [Recommended]</b> detecting the physical optical extinction cutoff on NIR absorption, (2) <b>Turbidity-Invariant Log-Ratio Extinction</b> utilizing NDTI to protect coastal waters from sediment/mud plumes, (3) <b>Multi-Otsu / GMM 3D Spectral Clustering</b> for complex reefs and heterogeneous benthos, (4) <b>Connected-Component Topological Cleaning</b> removing open ocean speckles, and (5) <b>Manual Polygon ROI & Custom OSW Polygon</b>.</li>
-                <li><i>OSW Boundary Extraction:</i> Exports the Optically Shallow Water boundary as a GeoPackage vector while preserving the source imagery CRS.</li>
-                <li><i>Log-Ratio Features & Spectral Indices:</i> Generates physics-based depth-sensitive features such as Blue/Green Log-Ratio together with additional spectral indices.</li>
-            </ul>
-        </li>
-        <li><b>Phase 02: Robust Filtering:</b> Improves the quality of the training data by identifying and removing noisy observations, outliers, and environmental artifacts:
-            <ul>
-                <li><i>Noise Removal:</i> Supports Linear RANSAC, Least-Squares (LS) Variance Fit, and Huber Variance Fit with seamless user bypass.</li>
-                <li><i>Dynamic Diagnostic Plotting:</i> Uses robust percentile-based visualization to produce clearer variance and trend plots while reducing the effect of extreme noise.</li>
-            </ul>
-        </li>
-        <li><b>Phase 03: Global Auto-ML & Feature Analysis:</b> Automatically evaluates multiple machine-learning approaches instead of relying on a single predefined algorithm:
-            <ul>
-                <li><i>Feature Analysis:</i> Evaluates feature correlation, redundancy, and importance using Pearson/Spearman correlation, Auto-RANSAC, and Auto-Random Forest.</li>
-                <li><i>Algorithm Benchmarking:</i> Evaluates 15+ machine-learning regressors (Random Forest, Gradient Boosting, XGBoost, LightGBM, CatBoost, SVR, MLP, etc.).</li>
-                <li><i>Model Selection & Winner Stability:</i> Evaluates models using 7 distinct selection strategies (Winner Stability via Monte Carlo Sensitivity Simulation, SDB Composite Score, Max R², Min RMSE, Min wMAPE, Min |Bias|, Min MAE) with auto-balanced metric weighting and custom syntax parsing.</li>
-                <li><i>Hyperparameter Optimization:</i> Supports Bayesian Optimization, Grid Search, and Random Search.</li>
-                <li><i>Spatial Cross-Validation:</i> Provides independent spatial block cross-validation for model evaluation.</li>
-                <li><i>Ensemble Blending:</i> Supports Standard Average, Median, Stacking, and Uncertainty-Weighted Pixel Fusion.</li>
-                <li><i>Memory-Efficient Prediction:</i> Uses chunk-based raster prediction to reduce memory usage when processing large images.</li>
-                <li><i>Customization:</i> Provides advanced control over model and optimization parameters for research and fine-tuning.</li>
-            </ul>
-        </li>
-        <li><b>Phase 04: Adaptive Refinement:</b> Corrects local errors that may remain after global machine-learning prediction:
-            <ul>
-                <li><i>Decoupled Refinement Architecture:</i> Independent controls for Depth Variance Correction (Datum Mean Shift) and Spatial Residual Error Modeling (KNN / Kriging Grid).</li>
-                <li><i>Spatial Residual Correction:</i> Analyzes the differences between predicted and observed depths and models their spatial behavior.</li>
-                <li><i>Zero-Mean Centered Spatial Residuals:</i> Uses robust residual processing and spatial weighting to reduce local depth bias.</li>
-                <li><i>Spatial Residual Modeling:</i> Supports robust KNN, Standard KNN, and Gaussian Process / Kriging.</li>
-                <li><i>Spatial Cross-Validation:</i> Provides independent spatial validation for residual modeling.</li>
-                <li><i>Adaptive Re-training & Pixel Fusion:</i> Combines model information with spatial error information to generate a refined bathymetric surface.</li>
-                <li><i>IHO Standards Assessment:</i> Evaluates results against IHO S-44 Order 1a/2 Total Vertical Uncertainty (TVU) standards.</li>
-            </ul>
-        </li>
-        <li><b>Phase 05: Validation & Reporting:</b> Provides independent scientific assessment of the final bathymetric result:
-            <ul>
-                <li><i>Independent Accuracy Assessment:</i> Evaluates the final model using unseen validation points.</li>
-                <li><i>Performance Metrics:</i> R² (Coefficient of Determination), RMSE (Root Mean Square Error), wMAPE (Weighted Mean Absolute Percentage Error).</li>
-                <li><i>IHO S-44 Assessment:</i> Assesses results against applicable Order 1a/2 TVU criteria.</li>
-                <li><i>Interactive Validation Dashboard:</i> Generates HTML dashboards containing model leaderboards, validation metrics, diagnostic plots, and summary information.</li>
-            </ul>
-        </li>
+    <li><b>Guided workflow:</b> Create or open a project and follow eight steps: Study area, Water clarity, Imagery &amp; sources, Reference points, Shallow water, Processing, Control points, and Reports &amp; validation.</li>
+    <li><b>Interactive mapping:</b> Use the OSM-based map to define the study area, review imagery, reference points, shallow-water masks and depth maps. Map services require internet access.</li>
+    <li><b>Water clarity:</b> Review monthly NOAA VIIRS Kd490 data to identify potentially suitable acquisition periods. Check imagery quality before accepting a period.</li>
+    <li><b>Multilingual interface:</b> English, Arabic, French, Kiswahili, Japanese, Chinese, Italian and Greek. Studio includes project storage, a processing log and offline documentation.</li>
     </ul>
-
-    <p><b>🚀 Masterflows & Standalone Modules:</b></p>
+    <h4>Data acquisition and vertical datum</h4>
     <ul>
-        <li><b>1. SDB Single Masterflow:</b> The standard end-to-end SDB workflow for a single satellite scene (One Scene → Pre-processing → Data Filtering → AI Modeling → Adaptive Refinement → Scientific Validation → One Final SDB Map).</li>
-        <li><b>2. SDB SpatioSpectral Masterflow:</b> Designed for multiple satellite scenes covering the same area. Evaluates independent SDB results per scene and applies multi-scene consensus strategies (Best Scene Selection, Weighted Median, Weighted Mean, or Median/Mean) to produce one final consolidated SDB map.</li>
-        <li><b>3. SDB SpatioTemporal Masterflow:</b> Multi-year SDB modeling integrating Year/Time directly into a Global Spatiotemporal AI model, followed by year-specific adaptive refinement to produce a consistent temporal series of SDB maps.</li>
-        <li><b>4. Coastal Dynamics Analysis (Module 06):</b> Uses yearly SDB maps to analyze long-term bathymetric trends, Net Bathymetric Change, Morphological Stability Index (MSI), Statistical Level of Detection (StatCD), Erosion and Accretion, Shoreline Movement, Volumetric Sediment Tracking, and Target ROI Analytics.</li>
-        <li><b>5. ICESat-2 Downloader (SlideRule):</b> Specialized tool for querying, filtering, and downloading ICESat-2 ATL24 bathymetry data via SlideRule Earth. Downloading ICESat-2 ATL24 data through SlideRule requires GitHub authentication (handled via official SlideRule Device Flow at <code>https://login.slideruleearth.io</code> or optional PAT). All other Bathymetrix-AI processing tools remain accessible without authentication.</li>
-        <li><b>6. Tidal Datum Converter:</b> Dedicated tool for converting and vertically aligning bathymetric observations between different tidal reference datums (e.g., MSL to Chart Datum) integrating NASA GSFC GOT4.10c automated global tidal modeling.</li>
+    <li><b>Satellite Imagery Downloader:</b> Search and download Sentinel-2 and Landsat 8/9 surface-reflectance imagery using STAC. Prepare individual scenes or temporal median composites, review water masks and quality layers, or import suitable local imagery.</li>
+    <li><b>ICESat-2 Data Downloader (ATL24):</b> Query and filter ICESat-2 observations through SlideRule. Review point coverage and quality or import local bathymetric measurements.</li>
+    <li><b>Vertical datum alignment:</b> Align ICESat-2 depths to local reference soundings and use the Tidal Datum Converter for supported vertical-datum transformations.</li>
     </ul>
-
-    <p><b>📊 Performance Metrics:</b><br>
-    - <b>R² (Coefficient of Determination):</b> Measures goodness of fit between predicted and observed depths.<br>
-    - <b>RMSE (Root Mean Square Error):</b> Measures the root mean square of vertical errors in meters.<br>
-    - <b>wMAPE (Weighted Mean Absolute Percentage Error):</b> Measures relative error across depth intervals.<br>
-    - <b>IHO S-44 Standards:</b> Assesses results against Order 1a and Order 2 TVU criteria.</p>
-
-    <p><b>🎯 Masterflow Selection Guide:</b><br>
-    - <i>SDB Single Masterflow:</i> One Scene → One SDB.<br>
-    - <i>SDB SpatioSpectral Masterflow:</i> Multiple Scenes → Evaluate / Select / Aggregate → One SDB.<br>
-    - <i>SDB SpatioTemporal Masterflow:</i> Multiple Years → Global Temporal AI → SDB for Each Year.<br>
-    - <i>Coastal Dynamics Analysis:</i> Yearly SDB → Change & Morphological Analysis.</p>
-
-    <p><b>📚 Scientific References:</b><br>
-    - <b>Stumpf et al. (2003):</b> Determination of shallow water depth with high-resolution satellite imagery.<br>
-    - <b>Hedley et al. (2005):</b> Simple and robust removal of sun glint for high-resolution imagery.<br>
-    - <b>Fischler & Bolles (1981):</b> Random Sample Consensus (RANSAC) for model fitting.<br>
-    - <b>Zhang et al. (2021):</b> Adaptive variance fitting for satellite bathymetry noise reduction.<br>
-    - <b>Alevizos (2020):</b> Spatial residual refinement and error compensation in shallow coastal waters.<br>
-    - <b>Wheaton et al. (2010):</b> Accounting for uncertainty in DEMs from repeat topographic surveys.</p>
-
-    <p><i>Developed by <b>Mohamed Aly Nasef</b> for scientific research, coastal mapping, bathymetric analysis, and hydrographic applications.<br>
-    Code architecture, algorithms, and technical documentation significantly enhanced and optimized using <b>Google Gemini AI</b>.</i></p>
-
+    <h4>Three SDB Masterflows</h4>
+    <ul>
+    <li><b>SDB Single-Scene Masterflow:</b> Process one satellite scene or suitable composite to produce one SDB map.</li>
+    <li><b>SDB SpatioSpectral Masterflow (Multi-Scene):</b> Process scenes independently, compare their SDB results and select or aggregate predictions to produce one consolidated depth map.</li>
+    <li><b>SDB Spatiotemporal Masterflow (Multi-Year):</b> Use spectral features and time in a global model, with year-specific refinement, to generate a series of bathymetric maps.</li>
+    </ul>
+    <h4>Five scientific processing phases</h4>
+    <ul>
+    <li><b>Phase 01: Pre-processing &amp; Indices:</b> Water segmentation, optional sunglint correction in the Toolbox, optically shallow water (OSW) filtering, boundary extraction and depth-sensitive spectral features.</li>
+    <li><b>Phase 02: In-Situ Filtering &amp; RANSAC:</b> Screen noisy reference depths using RANSAC, least-squares or Huber-based filtering. Review the retained and rejected observations.</li>
+    <li><b>Phase 03: Global Auto-ML SDB Modeling:</b> Compare machine-learning regressors, including Random Forest, boosting, SVR and neural networks where installed. Use feature selection, model scoring, hyperparameter optimization and spatial cross-validation options.</li>
+    <li><b>Phase 04: Adaptive Spatial Refinement:</b> Apply optional mean-shift and spatial residual correction using suitable control points. Toolbox methods include KNN and Gaussian Process/Kriging.</li>
+    <li><b>Phase 05: Scientific Validation &amp; Assessment:</b> Evaluate results using independent depth observations when supplied. Review R², RMSE, MAE, bias, wMAPE, plots and reports. Compare applicable vertical errors with IHO S-44 TVU criteria where supported.</li>
+    </ul>
+    <h4>Additional analysis tools</h4>
+    <ul>
+    <li><b>Post-SpatioSpectral Fusion &amp; Scenario Benchmark:</b> Compare existing temporal subsets and aggregation methods using common valid reference points where supported.</li>
+    <li><b>Coastal Dynamics &amp; Sediment Transport:</b> Analyze multi-year bathymetric trends, seabed stability, erosion and accretion, shoreline movement and sediment-volume change. Check uncertainty and detection limits before interpreting change.</li>
+    <li><b>Spatial Error Map Generator:</b> Visualize spatial residuals before and after correction to identify remaining errors.</li>
+    </ul>
+    <h4>Pause, Resume and Cancel</h4>
+    <ul>
+    <li><b>Pause:</b> Request a cooperative pause during supported operations in Studio and the Bathymetrix-AI Toolbox dialogs. Processing pauses at the next safe checkpoint, not necessarily immediately.</li>
+    <li><b>Resume:</b> Continue a paused operation in the same session. Supported Studio operations can also save completed checkpoints and offer Resume when the same project is reopened, if inputs and settings are unchanged.</li>
+    <li><b>Cancel:</b> Request termination of the operation. Some library calls must finish before a pause or cancellation can take effect; unfinished units may need to run again. Some read-only analyses are recomputed on Resume. Follow the Process Log and status indicators.</li>
+    </ul>
+    <h4>Requirements and authentication</h4>
+    <p>Requires QGIS 4.x (Qt6) and the Python environment supplied with QGIS. Install missing compatible third-party libraries only when required. Open Plugins &gt; Bathymetrix-AI &gt; Check libraries. Do not upgrade Python or replace QGIS-managed Qt, GDAL or NumPy with pip.</p>
+    <p>GitHub authentication is required for SlideRule downloads. The same existing connection is used by Studio and the ICESat-2 Toolbox tool. Local processing and imported depth points do not require GitHub sign-in. Online data and basemap services require internet access.</p>
+    <h4>Key references</h4>
+    <ol>
+    <li><a href="https://doi.org/10.3390/rs18234182">Nasef, M. A.; Poursanidis, D.; Alevizos, E.; Soliman, A. (2026). Multi-Temporal Sentinel-2/ICESat-2 Bathymetry Using Post-Inversion Aggregation and Spatial Residual Correction. Remote Sensing, 18(23), 4182.</a> — Temporal subset selection, post-inversion aggregation and spatial correction.</li>
+    <li><a href="https://github.com/Nasef2017/Bathymetrix-AI">Nasef, M. A. Bathymetrix-AI v9.0.</a> — Software; cite the exact version used.</li>
+    <li><a href="https://doi.org/10.5067/IGJIEYRO2NEX">Magruder et al. (2026). ICESat-2 ATL24 Version 3 ATBD.</a> — ATL24 bathymetry product.</li>
+    <li><a href="https://doi.org/10.1029/2025EA004391">Parrish et al. (2025). Analysis and accuracy assessment of a new global nearshore ICESat-2 bathymetric data product.</a> — ATL24 accuracy background.</li>
+    <li><a href="https://doi.org/10.21105/joss.04982">Shean et al. (2023). SlideRule.</a> — ICESat-2 data access.</li>
+    <li><a href="https://doi.org/10.4319/lo.2003.48.1_part_2.0547">Stumpf et al. (2003). Determination of water depth with high-resolution satellite imagery.</a> — Spectral log-ratio bathymetry.</li>
+    <li><a href="https://doi.org/10.1080/01431160500034086">Hedley et al. (2005). Simple and robust removal of sun glint.</a> — Toolbox sunglint correction.</li>
+    <li><a href="https://doi.org/10.1145/358669.358692">Fischler &amp; Bolles (1981). Random Sample Consensus.</a> — Robust filtering.</li>
+    <li><a href="https://doi.org/10.3390/rs12213489">Alevizos (2020). A combined machine learning and residual analysis approach for improved retrieval of shallow bathymetry.</a> — Spatial residual correction.</li>
+    <li><a href="https://doi.org/10.1111/ecog.02881">Roberts et al. (2017). Cross-validation strategies for structured data.</a> — Spatial validation.</li>
+    <li><a href="https://doi.org/10.1002/esp.1886">Wheaton et al. (2010). Accounting for uncertainty in DEMs from repeat topographic surveys.</a> — Change detection and uncertainty.</li>
+    <li><a href="https://iho.int/uploads/user/pubs/bathy/B_13_Ed100_032024.pdf">IHO (2024). Satellite-Derived Bathymetry Best Practice Guide (B-13).</a> — SDB practice and limitations.</li>
+    </ol>
+    <p>Full references, citation guidance and tutorials are available offline in Studio.</p>
+    <p><b>Scientific limitations:</b> SDB estimates depend on water clarity, depth, seabed reflectance and reference data quality. Keep training, control and independent validation points separate. IHO S-44 vertical-error comparisons are not survey certification. Do not use unvalidated SDB for navigation.</p>
 homepage=https://github.com/Nasef2017/Bathymetrix-AI
 repository=https://github.com/Nasef2017/Bathymetrix-AI
 tracker=https://github.com/Nasef2017/Bathymetrix-AI/issues
 icon=icon.png
-tags=sdb,bathymetry,machine learning,icesat-2,ransac,spatial correction,remote sensing,hydrography,satellite imagery,python,coastal dynamics,volumetric change,quantile regression,spatiotemporal,spatiospectral,iho-s44
+tags=bathymetry,sdb,remote sensing,icesat-2,sentinel-2,landsat,machine learning,coastal mapping
 category=Raster
-changelog=v8.2: (1) Secure SlideRule Earth GitHub Device Flow / optional PAT authentication, centralized token refresh (avoiding duplicate refresh), exception sanitization, and TLS verification; other tools do not require GitHub sign-in. (2) Modular ICESat-2 ATL24/ATL03/ATL06 downloader with release selection (Latest/003), AOI filtering, provenance, UTC acquisition timestamps distinct from retrieval dates, and SlideRule >=5.4.3 compatibility (individually tested on 5.4.3, 5.8.1, 5.9.1) + pandas 3 compatibility. (3) New 2.3 ICESat-2 Vertical Datum Alignment against local reference soundings. (4) Expanded 4.1 Post-SpatioSpectral Fusion with S00-S27 temporal aggregation benchmarking and common-valid-point assessment. (5) New 4.3 Spatial Error Map Generator for before/after correction. (6) Optional Coastal/NIR/SWIR bands and availability-aware preprocessing. (7) Phase 03/04 raw depth exports, residual-only correction handling, GP diagnostics, and ML reproducibility metadata (excluded models, active regressors, optimizer engine, library versions). (8) Centralized dependency manager (Core/Algorithm/Optional including QGIS GDAL, NOT_TESTED metadata status, resolved QGIS Python path), lazy package/algorithm imports, Qt6 compatibility verified in QGIS 4.0.2, updated help, privacy and scientific limitations.
-    v8.0: Satellite Imagery Downloader (Sentinel-2A and Landsat-8/9; Earth Search STAC) & Temporal Median Composite. Documentation synchronized with existing version 8.0. Directly search and download Sentinel-2 Level-2A imagery without cloud accounts. Full support for Single Scene and Temporal Median Composite (nanmedian), robust Float32 Bottom-of-Atmosphere (BOA) Surface Reflectance conversion (handling PB >= 04.00 radiometry offsets and NoData protection), Water-Only masking (SCL, NDWI, MNDWI, Smart Hybrid), quality rasters (Valid Observation Count, Temporal Std, Water Occurrence), 5 AOI selection modes, interactive QGIS canvas footprints, and background processing.
-    v7.9: Fix bug Dashboard (Synchronized interactive 3D seabed orientation and camera angles with the 3D seabed elevation model, set default 3D vertical exaggeration to 0.05X, fixed Spatial Cross-Validation badge display via log auto-detection, and strictly gated post-processing cleanup filters when unselected).
-    v7.8: fix bug in SpatioSpectral (Resolved weight-dimension mismatch in weighted aggregation, unified Phase 04 post-aggregation cleanup with slope filtering, depth clamping, and positive removal, fixed non-existent mask parameter passing, and stabilized natural sorting of multi-scene directories).
-    v7.7: (1) Decoupled Phase 04 Adaptive Refinement: Introduced fully decoupled toggles for Depth Variance Correction (Datum Mean Shift) and Spatial Residual Correction (KNN / Kriging Grid), supporting all 4 operation modes (Variance Only, Residuals Only, Both Active, or Pure Bypass) with improved processing stability. (2) Streamlined Phase 02 Data Filtering: Promoted 'Enable Phase 02 Data Filtering' (ENABLE_RANSAC) to top-level header toggle with seamless noise bypass directly to Phase 03. (3) Advanced Parameter Ergonomics: Moved Phase 04 Feature Correlation parameters to Advanced Parameters and integrated strict Ready-made Water Mask polygon bypass when automated masking is disabled. (4) Unified Visual Interface Dividers: Implemented elegant Unicode visual dividers across all Masterflows and single flows for intuitive, professional workflow navigation.
-    v7.6: (1) Interactive 3D Seabed Modeling & Dashboard Integration: Added high-definition 3D Seabed Topography and Bathymetry visualization with dynamic deep-to-shallow camera alignment, balanced vertical exaggeration, baseline depth contours, and interactive dashboard support. (2) Spatial Metric Scale & Dimension Bars: Added real-world metric scale bars and calibrated coordinate extents (km / m axes) to the 3D seabed plots and validation reports for precise spatial and cartographic reference.
-    v7.5: (1) Robust Boundary & NoData Handling: Added invalid feature masking in prediction routines to prevent zero-depth artifacts on masked/cloudy pixels and updated positive depth cleanup to remove values >= 0. (2) Fault-Tolerant Spatiotemporal Modeling: Enabled graceful handling of years without training data, allowing global model extrapolation and variance correction skipping without workflow termination. (3) Stability & Resampling Optimizations: Switched internal raster resampling to Nearest Neighbor for sharp mask preservation, added fallback references for raster cleaning, and upgraded shallow water connected component extraction.
-    v7.4: (1) Advanced Model Selection & Winner Stability: Introduced 7 customizable selection strategies featuring Monte Carlo Sensitivity Winner Stability simulation (testing weight noise robustness across N iterations), automatic metric weight rebalancing, and flexible custom syntax parsing. (2) Automated Tidal Datum Engine: Integrated NASA GSFC GOT4.10c global ocean tide model with automated remote download, constituent grid caching, and offline support for seamless WGS84/MSL/LAT/CD datum conversions. (3) Interactive Clickable Log Navigation: Unified processing completion banners with clickable file:/// URLs for direct, instant access to output directories, maps, and HTML dashboards.
-    v7.2: (1) Physics-Driven Feature Engineering: Introduced separate [All Raw Bands] vs [All Log Bands] spectral options; log-transformation linearizes optical exponential attenuation according to Beer-Lambert law, dramatically reducing depth systematic bias error (near-zero bias) and reducing the potential impact of systematic bias on volumetric estimates. Raw bands excluded from default selection to protect against non-linear bias while remaining optional for ultra-shallow water micro-topography. (2) Multi-Otsu / GMM 3D Spectral Clustering set as the Recommended default OSW method. (3) Coastal Dynamics Target ROI Processing Modes: Added dropdown parameter supporting 'Clip Full Analysis to ROI (Crop Rasters & Vectors)' vs 'Calculate Sub-Region Quantities Only (Preserve Full Rasters)' for localized dredging/QC studies. (4) Thread-Safe QGIS Symbology: Fixed background worker thread GUI crashes and preserved vibrant thematic color styling via QgsProcessingLayerPostProcessorInterface.
+hasProcessingProvider=yes
+experimental=False
+deprecated=False
+changelog=v9.0: Native multilingual Studio with eight guided steps, OSM-based mapping, water-clarity ranking, imagery and ICESat-2 access, project storage, cooperative Pause/Resume/Cancel in supported operations, offline help, 15 public Processing tools, library diagnostics and QGIS 4 (Qt6) support. Improved workspace restoration and Windows worker communication.

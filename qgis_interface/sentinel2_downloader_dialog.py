@@ -22,6 +22,7 @@ Supports:
 import os
 import json
 import urllib.request
+from ..infrastructure.secure_http import open_https
 from datetime import datetime, date
 
 from qgis.PyQt.QtCore import (
@@ -822,7 +823,7 @@ class Sentinel2DownloaderDialog(QDialog):
             self.preview_img_lbl.setText("Loading preview...")
             try:
                 req = urllib.request.Request(preview_url, headers={"User-Agent": "Bathymetrix-AI"})
-                with urllib.request.urlopen(req, timeout=8) as r:  # nosec B310
+                with open_https(req, timeout=8) as r:
                     data = r.read()
                     pix = QPixmap()
                     pix.loadFromData(data)

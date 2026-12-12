@@ -391,3 +391,10 @@ class SDBPhase1Preprocessing(QgsProcessingAlgorithm):
         from ...core.processing.preprocess import run_phase01_preprocessing
 
         return run_phase01_preprocessing(self, parameters, context, feedback)
+
+    def createCustomParametersWidget(self, parent=None):
+        try:
+            from ..execution_dialog import create_controllable_dialog
+        except (ImportError, ValueError):
+            from qgis_interface.execution_dialog import create_controllable_dialog
+        return create_controllable_dialog(self, parent)

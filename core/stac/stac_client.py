@@ -13,6 +13,7 @@ Endpoint: https://earth-search.aws.element84.com/v1
 import json
 import time
 import urllib.request
+from ...infrastructure.secure_http import open_https, validate_https
 import urllib.error
 from typing import Dict, List, Optional, Any, Tuple, Set
 
@@ -101,11 +102,11 @@ def get_landsat_sas_token(timeout: int = 10) -> Optional[str]:
         req = urllib.request.Request(
             url,
             headers={
-                "User-Agent": "Bathymetrix-AI-QGIS-Plugin/2.0",
+                "User-Agent": "Bathymetrix-AI/9.0 (QGIS)",
                 "Accept": "application/json"
             }
         )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310
+        with open_https(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             val = data.get("token", "")
             if val:
@@ -150,17 +151,16 @@ def _http_post_json(url: str, payload: dict, timeout: int = 30, max_retries: int
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/geo+json, application/json",
-        "User-Agent": "Bathymetrix-AI-QGIS-Plugin/2.0",
+        "User-Agent": "Bathymetrix-AI/9.0 (QGIS)",
     }
     
-    if not str(url).lower().startswith(("http://", "https://")):
-        raise STACSearchError(f"Unsupported URL scheme for STAC search: {url}")
+    validate_https(url)
     
     last_err = None
     for attempt in range(max_retries):
         try:
             req = urllib.request.Request(url, data=data_bytes, headers=headers, method="POST")
-            with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310
+            with open_https(req, timeout=timeout) as resp:
                 status_code = resp.getcode()
                 if status_code == 200:
                     raw_data = resp.read()

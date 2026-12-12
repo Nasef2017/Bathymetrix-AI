@@ -1,0 +1,38 @@
+cff-version: 1.2.0
+message: "If you use Bathymetrix-AI or Bathymetrix-AI Studio in academic research, please cite the software and associated methodology paper below."
+title: "Bathymetrix-AI: Satellite-Derived Bathymetry Toolkit & Native Studio"
+version: "9.0"
+license: "GPL-3.0-or-later"
+repository-code: "https://github.com/Nasef2017/Bathymetrix-AI"
+url: "https://github.com/Nasef2017/Bathymetrix-AI"
+authors:
+  - family-names: "Nasef"
+    given-names: "Mohamed Aly"
+    email: "eng.m.nasef2017@gmail.com"
+keywords:
+  - satellite-derived bathymetry
+  - ICESat-2 ATL24
+  - Sentinel-2
+  - Landsat
+  - spatial cross-validation
+  - QGIS
+  - machine learning
+preferred-citation:
+  type: article
+  authors:
+    - family-names: "Nasef"
+      given-names: "Mohamed Aly"
+    - family-names: "Poursanidis"
+      given-names: "Dimitris"
+    - family-names: "Alevizos"
+      given-names: "Evangelos"
+    - family-names: "Soliman"
+      given-names: "Akram"
+  title: "Multi-Temporal Sentinel-2/ICESat-2 Bathymetry Using Post-Inversion Aggregation and Spatial Residual Correction"
+  journal: "Remote Sensing"
+  year: 2026
+  volume: "18"
+  issue: "23"
+  start: "4182"
+  doi: "10.3390/rs18234182"
+  url: "https://doi.org/10.3390/rs18234182"

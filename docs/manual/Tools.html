@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Public tools and exact parameter reference</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>Public tools and exact parameter reference</h1>
+<p>QGIS-instantiated definitions from the supplied fixed archive. All 15 tools and 500 parameter definitions are covered. Defaults are actual defaultValue() values, not recommendations. Empty optional fields can be required by an enabled branch. Enum indices start at zero; raster band numbers start at one. Infinite-scale numeric sentinels are QGIS bounds rather than meaningful scientific recommendations.</p>
+<p>Each page includes purpose, data contract, parameter interactions, processing steps, outputs and limitations. <a href="Methodology.html">Shared scientific equations</a>, <a href="Dependencies.html">all dependencies</a> provide detail.</p>
+<table>
+<thead>
+<tr>
+  <th>Tool ID</th>
+  <th>Interface title</th>
+  <th>Parameters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>sdb_tools:sdb_02_filtering</code></td>
+  <td><a href="tools/sdb_02_filtering.html">3.2 Phase 02: In-Situ Filtering &amp; RANSAC</a></td>
+  <td>9</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:sdb_03_initial_modeling</code></td>
+  <td><a href="tools/sdb_03_initial_modeling.html">3.3 Phase 03: Global Auto-ML SDB Modeling</a></td>
+  <td>43</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:sdb_05_reporting</code></td>
+  <td><a href="tools/sdb_05_reporting.html">3.5 Phase 05: Scientific Validation &amp; Assessment</a></td>
+  <td>7</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:sdb_06_coastal_dynamics</code></td>
+  <td><a href="tools/sdb_06_coastal_dynamics.html">4.2 Coastal Dynamics &amp; Sediment Transport</a></td>
+  <td>15</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:sdb_icesat2_datum_alignment</code></td>
+  <td><a href="tools/sdb_icesat2_datum_alignment.html">2.3 ICESat-2 Vertical Datum Alignment (EGM2008 -&gt; Local Datum)</a></td>
+  <td>9</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:sdb_master_orchestrator</code></td>
+  <td><a href="tools/sdb_master_orchestrator.html">1.1 SDB Single-Scene Masterflow</a></td>
+  <td>90</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:sdb_phase1_preprocessing</code></td>
+  <td><a href="tools/sdb_phase1_preprocessing.html">3.1 Phase 01: Pre-processing &amp; Indices</a></td>
+  <td>28</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:sdb_phase4_adaptive</code></td>
+  <td><a href="tools/sdb_phase4_adaptive.html">3.4 Phase 04: Adaptive Spatial Refinement</a></td>
+  <td>48</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:sdb_post_spatiospectral_aggregator</code></td>
+  <td><a href="tools/sdb_post_spatiospectral_aggregator.html">4.1 Post-SpatioSpectral Fusion &amp; Scenario Benchmark (S00–Sxx)</a></td>
+  <td>28</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:sdb_spatial_error_maps</code></td>
+  <td><a href="tools/sdb_spatial_error_maps.html">4.3 Spatial Error Map Generator (Before vs. After)</a></td>
+  <td>6</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:sdb_spatiospectral_flow</code></td>
+  <td><a href="tools/sdb_spatiospectral_flow.html">1.2 SDB SpatioSpectral Masterflow (Multi-Scene)</a></td>
+  <td>91</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:sdb_spatiotemporal_flow</code></td>
+  <td><a href="tools/sdb_spatiotemporal_flow.html">1.3 SDB Spatiotemporal Masterflow (Multi-Year)</a></td>
+  <td>89</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:sentinel2_imagery_downloader</code></td>
+  <td><a href="tools/sentinel2_imagery_downloader.html">2.1 Satellite Imagery Downloader (Sentinel-2A &amp; Landsat-8/9)</a></td>
+  <td>17</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:sliderule_icesat2_downloader</code></td>
+  <td><a href="tools/sliderule_icesat2_downloader.html">2.2 ICESat-2 Data Downloader (ATL24)</a></td>
+  <td>11</td>
+</tr>
+<tr>
+  <td><code>sdb_tools:tidal_datum_converter</code></td>
+  <td><a href="tools/tidal_datum_converter.html">2.4 Tidal Datum Converter</a></td>
+  <td>9</td>
+</tr>
+</tbody>
+</table>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

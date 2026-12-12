@@ -998,3 +998,10 @@ class SDBMasterOrchestrator(QgsProcessingAlgorithm):
         from ...core.pipeline import run_master_pipeline
 
         return run_master_pipeline(self, parameters, context, feedback)
+
+    def createCustomParametersWidget(self, parent=None):
+        try:
+            from ..execution_dialog import create_controllable_dialog
+        except (ImportError, ValueError):
+            from qgis_interface.execution_dialog import create_controllable_dialog
+        return create_controllable_dialog(self, parent)

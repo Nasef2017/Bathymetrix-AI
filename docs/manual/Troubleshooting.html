@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Troubleshooting</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>Troubleshooting</h1>
+<table>
+<thead>
+<tr>
+  <th>Symptom</th>
+  <th>Check</th>
+  <th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Provider or tool missing</td>
+  <td>Dependency/import diagnostic and QGIS version</td>
+  <td>Enable the plugin, resolve the named missing/incompatible package in bundled QGIS Python, then restart/recheck.</td>
+</tr>
+<tr>
+  <td>defusedxml missing</td>
+  <td>Dependency checker</td>
+  <td>Use the focused install command in Installation; preserve the bundled scientific stack.</td>
+</tr>
+<tr>
+  <td>No imagery matches</td>
+  <td>AOI, date, platform, cloud, coverage and scene count</td>
+  <td>Inspect the search log and source coverage. Adjust scientifically justified constraints.</td>
+</tr>
+<tr>
+  <td>TLS/certificate error</td>
+  <td>Host certificate chain, proxy and native GDAL network settings</td>
+  <td>Correct the environment/service certificate configuration; keep TLS verification enabled.</td>
+</tr>
+<tr>
+  <td>SlideRule access fails</td>
+  <td>GitHub connection status, expiry and service response</td>
+  <td>Reconnect using the supported auth flow. Do not include tokens in a shared log.</td>
+</tr>
+<tr>
+  <td>No valid reference samples</td>
+  <td>CRS/overlap, field, sign, NoData, masks and point eligibility counts</td>
+  <td>Inspect each count and the actual point/raster alignment before changing filtering.</td>
+</tr>
+<tr>
+  <td>Phase 02 refuses input</td>
+  <td>Fewer than 20 usable candidates or wrong sampled bands</td>
+  <td>Correct inputs/mapping; inspect whether the supplied stack's bands match the intended ratio.</td>
+</tr>
+<tr>
+  <td>Modelling refuses input</td>
+  <td>Fewer than 10 valid samples or failed spatial/model/search prerequisites</td>
+  <td>Review the eligible model-input set and named error. Do not interpret an empty benchmark as a completed fit.</td>
+</tr>
+<tr>
+  <td>All models unavailable/failed</td>
+  <td>Library checks and per-model exclusion messages</td>
+  <td>Select compatible installed families or resolve the named dependency/search error.</td>
+</tr>
+<tr>
+  <td>Positive-down depths disappear</td>
+  <td>REMOVE_POSITIVES and target convention</td>
+  <td>Align the sign convention and cleaning settings before rerunning.</td>
+</tr>
+<tr>
+  <td>Sharp or stair-stepped map edge</td>
+  <td>Valid-data mask and raw/median/final products</td>
+  <td>Median smoothing does not expand the valid footprint; inspect values and the recorded kernel/slope settings.</td>
+</tr>
+<tr>
+  <td>Correction refuses controls</td>
+  <td>Valid pair count, baseline acceptance and datum/field confirmation</td>
+  <td>Recheck overlap, units and source selection; Studio requires at least five valid pairs.</td>
+</tr>
+<tr>
+  <td>Correction differs away from controls</td>
+  <td>Control distribution and spatial extrapolation</td>
+  <td>Inspect residual surface and independent assessment rather than assuming improvement everywhere.</td>
+</tr>
+<tr>
+  <td>Validation unexpectedly uses training observations</td>
+  <td>External layer absent or fewer than five usable pairs</td>
+  <td>Read the log and identify evaluation roles correctly; supply suitable independent support if available.</td>
+</tr>
+<tr>
+  <td>Spatial error After result invalid</td>
+  <td>Grid shape, affine transform and CRS</td>
+  <td>Align before/after rasters before this tool; the after branch assumes the before grid.</td>
+</tr>
+<tr>
+  <td>Coastal Dynamics finds wrong/no maps</td>
+  <td>Year-folder naming and discovered map list</td>
+  <td>Use one clear intended depth map per year and verify discovery messages.</td>
+</tr>
+<tr>
+  <td>Change raster has no retained changes</td>
+  <td>Noise floor, depth factor, maximum depth, common support and opening</td>
+  <td>Inspect the numerical settings and eligible area. Zero is different from NoData.</td>
+</tr>
+<tr>
+  <td>Missing uncertainty/Excel/plot product</td>
+  <td>Optional-branch warnings</td>
+  <td>Check the primary result separately and resolve the specific optional failure.</td>
+</tr>
+<tr>
+  <td>Shapefile field name shortened</td>
+  <td>DBF field-name/width limits</td>
+  <td>Inspect actual exported fields; keep all sidecar files. Use supported formats appropriately.</td>
+</tr>
+<tr>
+  <td>Report images missing</td>
+  <td>Relative paths and export contents</td>
+  <td>Keep figures/tables beside the report in the produced structure and use the supported export flow.</td>
+</tr>
+<tr>
+  <td>Resume recomputes a fit</td>
+  <td>Input identity and safe checkpoint type</td>
+  <td>Keep matching inputs and checkpoints; recomputation of unsupported fitted objects is expected.</td>
+</tr>
+<tr>
+  <td>Old project has missing/stale outputs</td>
+  <td>Saved references, moved files and Reset state</td>
+  <td>Restore the original supported folder arrangement or review/recreate dependent products.</td>
+</tr>
+<tr>
+  <td>Project opening reports incomplete point data</td>
+  <td>Saved coordinate/confidence/count metadata</td>
+  <td>Re-import/download and save a valid point selection; do not fabricate missing scientific values.</td>
+</tr>
+</tbody>
+</table>
+<p>For a support report, provide the tool ID, public version, QGIS/dependency diagnostic, parameter names/settings and the relevant sanitized error text. Input data, private paths and authentication secrets are not needed for a general documentation or interface question.</p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

@@ -489,9 +489,10 @@ def run_phase05_reporting(algorithm, parameters, context, feedback):
     p3_path = algorithm.parameterAsRasterLayer(
         parameters, algorithm.INPUT_MAP_P3, context
     ).source()
-    p4_path = algorithm.parameterAsRasterLayer(
+    p4_layer = algorithm.parameterAsRasterLayer(
         parameters, algorithm.INPUT_MAP_P4, context
-    ).source()
+    )
+    p4_path = p4_layer.source() if p4_layer is not None else None
 
     train_lyr = algorithm.parameterAsVectorLayer(
         parameters, algorithm.INPUT_TRAIN, context

@@ -1,0 +1,134 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>4.3 Spatial Error Map Generator (Before vs. After)</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="../README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>4.3 Spatial Error Map Generator (Before vs. After)</h1>
+<p><code>sdb_tools:sdb_spatial_error_maps</code> · 4. Post-Processing &amp; Dynamics</p>
+<h2>Purpose and appropriate use</h2>
+<p>Map signed and absolute differences between SDB and an interpolated reference mesh, optionally before and after correction.</p>
+<h2>Data contract</h2>
+<p>Reference point vector/level field, required before raster, optional after raster, colour limit and output folder. At least 10 valid reference points are required. All vertical levels must share datum/sign/units. Before/after rasters must already have identical grid geometry and CRS; the optional after branch does not explicitly warp it to the before grid.</p>
+<p>Required/optional status below is the QGIS definition. Operational conditions in the interaction section take precedence when enabling a branch. Unknown scale, datum or CRS must be resolved from source metadata; the code cannot reconstruct missing provenance.</p>
+<h2>Exact parameters</h2>
+<table>
+<thead>
+<tr>
+  <th>Name</th>
+  <th>Interface description</th>
+  <th>Type</th>
+  <th>Default</th>
+  <th>Optional / advanced</th>
+  <th>Bounds or options / parent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>INPUT_MBES_PTS</td>
+  <td>📉 [1] MBES Ground Truth Points (Full or Selected Zones)</td>
+  <td>vector</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>FIELD_MBES_DEPTH</td>
+  <td>📉 [2] MBES Depth Field</td>
+  <td>field</td>
+  <td>Final_Leve</td>
+  <td>no</td>
+  <td>parent INPUT_MBES_PTS</td>
+</tr>
+<tr>
+  <td>INPUT_P3_MAP</td>
+  <td>🗺️ [3] SDB Map — Before Correction (Phase 03 / Aggregated)</td>
+  <td>raster</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>INPUT_P4_MAP</td>
+  <td>🗺️ [4] SDB Map — After Correction (Phase 04) [Optional]</td>
+  <td>raster</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>COLOR_LIMIT_M</td>
+  <td>🎨 [5] Symmetric Colorbar Limit ± (meters, 0 = Auto 98th percentile)</td>
+  <td>number</td>
+  <td>2.0</td>
+  <td>no</td>
+  <td>min 0.0; max 20.0</td>
+</tr>
+<tr>
+  <td>OUTPUT_FOLDER</td>
+  <td>📁 [6] Output Folder</td>
+  <td>folderDestination</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+</tbody>
+</table>
+<h2>Interactions and parameter selection</h2>
+<p>INPUT_P4_MAP enables after products. COLOR_LIMIT_M changes visualization only (positive sets a fixed symmetric range; zero/automatic uses the before-error percentile rule), not computed errors. Spatial limits use the before grid; do not use colour stretching as evidence of lower numerical error.</p>
+<h2>Implemented processing</h2>
+<p>Transform reference points to the before raster CRS → linearly interpolate a mesh on the raster grid within reference bounding support → remove cells farther than 2 × pixel spacing from reference samples → calculate SDB minus mesh and absolute values → export point residuals against actual point levels → draw symmetric-colour comparison and QML styles. The mesh-raster error is not the same sample population as direct point errors.</p>
+<p>Equations and symbol definitions: <a href="../Methodology.html">Methodology — Model development, selection and uncertainty</a>. The normative branch is <code>processAlgorithm</code>; this manual does not infer accuracy from the method name.</p>
+<h2>Outputs and interpretation</h2>
+<p>These are primary implemented filenames/templates, not a guarantee that every optional output exists. <code>&lt;...&gt;</code> denotes a source-derived substitution, not a literal directory name.</p>
+<table>
+<thead>
+<tr>
+  <th>Filename / template</th>
+  <th>Location</th>
+  <th>Contents and interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>MBES_Mesh.tif</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Interpolated reference elevations on before grid; Float32/-9999.</td>
+</tr>
+<tr>
+  <td>Spatial_Signed_Error_Before.tif; Spatial_Abs_Error_Before.tif</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>SDB minus reference mesh and absolute difference in metres.</td>
+</tr>
+<tr>
+  <td>Spatial_Signed_Error_After.tif; Spatial_Abs_Error_After.tif</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Conditional after-grid differences on the same reference mesh.</td>
+</tr>
+<tr>
+  <td>MBES_Spatial_Error_Points.shp</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>MBES_Z/P3_Z/Err_Before/P4_Z/Err_After; unavailable after values can be -9999.</td>
+</tr>
+<tr>
+  <td>Fig_Spatial_Error_Maps.png; Spatial_Error_Map_Log.txt; associated .qml files</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Comparison image, runtime log and map styling.</td>
+</tr>
+</tbody>
+</table>
+<h3>Declared QGIS output definitions</h3>
+<table>
+<thead>
+<tr>
+  <th>Output key</th>
+  <th>Description</th>
+  <th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>OUTPUT_FOLDER</td>
+  <td>📁 [6] Output Folder</td>
+  <td>outputFolder</td>
+</tr>
+</tbody>
+</table>
+<h2>Assumptions, limitations and common failures</h2>
+<p>Sparse/collinear reference points, insufficient overlap, differing before/after grid dimensions or transform, wrong vertical reference and mesh interpolation interpreted as observed error everywhere.</p>
+<p><a href="../Tools.html">Back to public tool inventory</a></p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

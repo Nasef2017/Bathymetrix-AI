@@ -1,0 +1,149 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Outputs and interpretation</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>Outputs and interpretation</h1>
+<p>Exact products depend on the selected tool, enabled branches and successful processing. Use the returned output paths, Process Log and project output index to locate the accepted products. The <a href="Tools.html">tool pages</a> list primary filenames and conditional generation rules. A feature sink uses the destination selected by the user; it does not have a fixed filename.</p>
+<h2>Studio project structure</h2>
+<p>New projects use this phase-first structure. Scene names are generated from the accepted periods; they are not fixed sample identifiers.</p>
+<pre><code class="language-text">&lt;project&gt;/
+  00_Materials/
+    Study_Area/
+    Imagery/
+    ICESat-2/
+    InSitu/
+    Control_Points/
+  Phase_01_Preprocessing/
+    Water_Clarity/
+    Monthly_Composites/
+    Imported_Composites/
+    Water_Mask/
+    OSW/
+    &lt;scene&gt;/
+  Phase_02_Filtering/&lt;scene&gt;/
+  Phase_03_Initial_Modeling/
+    &lt;scene&gt;/
+    Aggregated_Results/
+  Phase_04_Adaptive_Refinement/
+  Phase_05_Scientific_Validation/
+    Figures/
+    Tables/
+    Reports/
+    Profiles/
+  99_Cache/
+  project.json
+  project_layout.json
+  process.log
+  Folder_Guide.html
+  Outputs_Index.csv
+</code></pre>
+<p><code>project_layout.json</code> identifies the supported layout. Unmarked existing projects retain the legacy Materials/derived/cache/Scene-first arrangement. Do not move products manually and assume saved references will update automatically. The Toolbox retains its own output-folder conventions; in particular its SpatioSpectral runner uses scene-first phase folders. The organized Studio layout is not a blanket remapping of every Toolbox output.</p>
+<h2>Main scientific products</h2>
+<table>
+<thead>
+<tr>
+  <th>Product</th>
+  <th>Contents</th>
+  <th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>03_Feature_Stack.tif</code></td>
+  <td>Selected predictor bands and band descriptions</td>
+  <td>Model input; not bathymetry. Check recipe, ordering, scale and valid coverage.</td>
+</tr>
+<tr>
+  <td><code>01_Land_Water_Mask.tif</code></td>
+  <td>Selected water cells</td>
+  <td>Spatial eligibility, not an accuracy certificate.</td>
+</tr>
+<tr>
+  <td><code>05_ShallowWater_Pixel_Mask.tif</code>, <code>06_Final_OSW_Mask.tif</code></td>
+  <td>Raw/final optical domain</td>
+  <td>Compare to the source image and accepted OSW polygon.</td>
+</tr>
+<tr>
+  <td><code>2_Cleaned_Training_Data.shp</code>, <code>2_Outliers_Rejected.shp</code></td>
+  <td>Retained/rejected fitted-screen candidates</td>
+  <td>Inspect together with input eligibility counts and sigma proxies.</td>
+</tr>
+<tr>
+  <td><code>3_Actual_Model_Input_Points.shp</code></td>
+  <td>Usable model-input points/features</td>
+  <td>Covers inputs before split; it is not the independent validation set.</td>
+</tr>
+<tr>
+  <td><code>3_All_Algorithms_Benchmark.csv</code></td>
+  <td>Candidate metrics and rankings</td>
+  <td>Internal model comparison under the selected controls.</td>
+</tr>
+<tr>
+  <td><code>3_Initial_Global_Depth_Raw.tif</code></td>
+  <td>Pre-cleaning prediction</td>
+  <td>Compare with the filtered map to understand cleaning effects.</td>
+</tr>
+<tr>
+  <td><code>3_Initial_Global_Depth_Median.tif</code></td>
+  <td>Studio median-filtered monthly prediction</td>
+  <td>Spatial filtering, distinct from multi-period fusion.</td>
+</tr>
+<tr>
+  <td><code>3_Initial_Global_Depth_Cleaned.tif</code> and conditional SlopeFiltered/NoPositives variants</td>
+  <td>Enabled cleanup products</td>
+  <td>The final selected path depends on the tool; inspect status/return value.</td>
+</tr>
+<tr>
+  <td><code>Aggregated_Depth_Median.tif</code></td>
+  <td>Studio Combined Median of accepted final period maps</td>
+  <td>Consolidated signed-elevation prediction.</td>
+</tr>
+<tr>
+  <td><code>Aggregated_Depth_&lt;method_tag&gt;.tif</code></td>
+  <td>Toolbox fusion result</td>
+  <td>Method and any subsequent cleanup suffix are source-generated. The returned path is authoritative.</td>
+</tr>
+<tr>
+  <td><code>4-Residual_Error_Map.tif</code></td>
+  <td>Estimated residual/correction field</td>
+  <td>Additive correction component; not a complete depth map.</td>
+</tr>
+<tr>
+  <td><code>Phase4_Adaptive_Depth.tif</code>, <code>4-Refined_Model.tif</code></td>
+  <td>Phase 04 correction/retraining products</td>
+  <td>Different implementation branches can use different filenames.</td>
+</tr>
+<tr>
+  <td><code>3_Initial_Global_Uncertainty.tif</code>, <code>4-Refined_Uncertainty.tif</code></td>
+  <td>Empirical uncertainty proxies</td>
+  <td>Interpret using the implemented estimator and independent uncertainty assessment.</td>
+</tr>
+<tr>
+  <td><code>5_Validation_Raw_Data.csv</code></td>
+  <td>Observed/predicted pairs and set labels</td>
+  <td>Inspect actual evaluation support and whether a training fallback occurred.</td>
+</tr>
+<tr>
+  <td><code>5_Stratified_Error_Analysis.csv</code></td>
+  <td>Counts and depth-band metrics</td>
+  <td>Compare only compatible units, datum and reference populations.</td>
+</tr>
+<tr>
+  <td><code>5_FINAL_SUMMARY.txt</code></td>
+  <td>Summary of initial/refined assessment</td>
+  <td>Read with the raw pairs and plots.</td>
+</tr>
+</tbody>
+</table>
+<p>Studio correction products include a source-derived stamp and mode: <code>&lt;stamp&gt;_Corrected_&lt;mode&gt;.tif</code>, <code>&lt;stamp&gt;_TotalCorrection_m.tif</code>, conditional <code>&lt;stamp&gt;_MeanShiftOnly.tif</code>, <code>&lt;stamp&gt;_MeanShiftOffset_m.tif</code> and <code>&lt;stamp&gt;_SpatialResidual_m.tif</code>. <code>ControlPoint_Residuals.csv</code> records paired controls, and <code>status.json</code> identifies the baseline, settings and artifacts. A standardized <code>Phase04_Final_Depth_OSW_Clipped.tif</code> copy may also be created by the applicable path.</p>
+<h2>Raster values, units and NoData</h2>
+<p>Toolbox model maps inherit the target field's level units/reference; a field name alone does not establish EGM2008. Studio targets signed underwater elevation in metres and records its vertical-reference convention in tags. Check imported-point and correction provenance when comparing MSL/geoid/chart-datum data.</p>
+<p>Numeric NoData commonly uses <code>-9999</code>; some Studio prepared stacks use NaN. The actual raster profile and mask are authoritative. NoData is not zero depth. Positive-elevation removal is a separate operation and can remove valid positive-down depths if the sign convention is wrong. <code>0</code> in a mask means excluded; <code>0</code> in a retained-change raster can mean no change above the configured threshold.</p>
+<p>Raster CRS, transform, resolution, dimensions and band descriptions are part of the data contract. Masks and depth rasters should be co-registered when required. Resampling affects support and values but does not increase measured spatial detail.</p>
+<h2>Datum and error tools</h2>
+<p>Alignment exports <code>ATL24_Aligned.shp</code> with <code>orig_z</code>/<code>aligned_z</code>, matched-pair depth-band tables, <code>MBES_Mesh.tif</code>, a selected-track line and profile image. The applied shift is empirical mean reference-minus-ATL24, not automatically a general geodetic datum model.</p>
+<p>The Tidal Datum Converter writes the selected output sink with <code>Shift_Applied_m</code> and <code>Final_Level</code> (metres). Its amplitude-based formulas and coastal/unit handling are specified in <a href="Methodology.html">Methodology</a>.</p>
+<p>Spatial Error Maps write <code>Spatial_Signed_Error_Before.tif</code> / <code>Spatial_Abs_Error_Before.tif</code> and optional After variants. Signed error is SDB minus interpolated reference mesh. Point Shapefile residuals instead use each actual sounding's level. Keep these two support populations distinct. QML files control styling and do not change numerical errors.</p>
+<h2>Coastal change products</h2>
+<p><code>Volumetric_Erosion_Accretion_&lt;period&gt;.tif</code> stores <strong>vertical change in metres</strong>, with positive accretion and negative erosion after the implemented sign handling. It is not cubic metres per cell. <code>Sediment_Mass_Balance.csv</code> reports summed accretion, erosion and net balance in <strong>m³</strong>, using pixel area. <code>Morphological_Stability_Index_&lt;period&gt;.tif</code> is a clipped dimensionless stability proxy. Review the actual comparison period, support and noise/depth controls.</p>
+<p><code>SDB_&lt;YYYY&gt;.tif</code> in a dynamics report output can be a copied source yearly map. Shoreline-change polygons and classification statistics are conditional analysis products; their presence does not establish measured sediment cause or field-confirmed habitat.</p>
+<h2>Reports, models and retained project files</h2>
+<p>Masterflow report products can include <code>SDB_Validation_Dashboard.html</code>, <code>SDB_Executive_Summary_Dashboard.html</code> and <code>SDB Technical Report.html</code>. Keep associated images/tables with the report. Standalone Phase 05 does not necessarily create every masterflow dashboard. New Studio Phase 05 routes figures, tables and reports into their corresponding subfolders.</p>
+<p>Exported <code>.pkl</code> model files retain fitted-model artifacts, but the hardened application does not load project/checkpoint pickles. Keep them as provenance and do not load files from untrusted sources. Resume uses safe data checkpoints and may recompute unsupported fitted objects. Preserve source snapshots, settings, provenance and logs; remove cache only when its dependent jobs are inactive and the data can be regenerated.</p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

@@ -479,3 +479,10 @@ class SDBModule03(QgsProcessingAlgorithm):
 
 
         return results
+
+    def createCustomParametersWidget(self, parent=None):
+        try:
+            from ..execution_dialog import create_controllable_dialog
+        except (ImportError, ValueError):
+            from qgis_interface.execution_dialog import create_controllable_dialog
+        return create_controllable_dialog(self, parent)

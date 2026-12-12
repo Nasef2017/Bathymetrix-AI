@@ -29,7 +29,7 @@ class SDBModule05(QgsProcessingAlgorithm):
         )
         self.addParameter(
             QgsProcessingParameterRasterLayer(
-                self.INPUT_MAP_P4, "Phase 04 Depth Map (Final Refined / Best Map)"
+                self.INPUT_MAP_P4, "Phase 04 Depth Map (Final Refined / Best Map)", optional=True
             )
         )
 
@@ -123,3 +123,10 @@ class SDBModule05(QgsProcessingAlgorithm):
         from ...core.processing.reporting import run_phase05_reporting
 
         return run_phase05_reporting(self, parameters, context, feedback)
+
+    def createCustomParametersWidget(self, parent=None):
+        try:
+            from ..execution_dialog import create_controllable_dialog
+        except (ImportError, ValueError):
+            from qgis_interface.execution_dialog import create_controllable_dialog
+        return create_controllable_dialog(self, parent)

@@ -579,9 +579,14 @@ def run_phase04_spatial_retraining(algorithm, parameters, context, feedback):
 
     if mask_path and str(mask_path).strip() and mask_path != "None":
         with rasterio.open(mask_path) as m:
-            mask_arr = m.read(1)
+            m_nodata = m.nodata
+            raw_m = m.read(1)
             meta = m.profile
             h, w = m.height, m.width
+            valid_m = (raw_m > 0) & np.isfinite(raw_m)
+            if m_nodata is not None and not np.isnan(m_nodata):
+                valid_m = valid_m & (raw_m != m_nodata)
+            mask_arr = valid_m.astype(np.uint8)
     else:
         with rasterio.open(global_path) as m:
             meta = m.profile
@@ -590,6 +595,29 @@ def run_phase04_spatial_retraining(algorithm, parameters, context, feedback):
 
     with rasterio.open(global_path) as g:
         p3_map = g.read(1)
+        if p3_map.shape != (h, w):
+            h, w = p3_map.shape
+            meta = g.profile
+            if mask_path and str(mask_path).strip() and mask_path != "None":
+                with rasterio.open(mask_path) as m:
+                    from rasterio.warp import reproject, Resampling
+                    mask_resampled = np.zeros((h, w), dtype=np.uint8)
+                    reproject_kwargs = dict(
+                        source=m.read(1),
+                        destination=mask_resampled,
+                        src_transform=m.transform,
+                        src_crs=m.crs,
+                        dst_transform=g.transform,
+                        dst_crs=g.crs,
+                        resampling=Resampling.nearest,
+                    )
+                    if m.nodata is not None and not np.isnan(m.nodata):
+                        reproject_kwargs["src_nodata"] = m.nodata
+                        reproject_kwargs["dst_nodata"] = 0
+                    reproject(**reproject_kwargs)
+                    mask_arr = (mask_resampled > 0).astype(np.uint8)
+            else:
+                mask_arr = np.ones((h, w), dtype=np.uint8)
 
     if enable_var_corr and applied_shift != 0.0:
         valid_water_p3 = (p3_map != -9999.0)
@@ -1101,8 +1129,14 @@ def run_phase04_spatial_retraining(algorithm, parameters, context, feedback):
         skopt_ok=SKOPT_AVAILABLE,
     )
 
+    try:
+        from Bathymetrix_AI.core.execution_control import check_execution_checkpoint
+    except (ImportError, ValueError):
+        from core.execution_control import check_execution_checkpoint
+
     for idx in base_indices:
         name, raw_model_inst, default_params = get_model_and_params(idx, opt_idx, random_state, n_jobs)
+        check_execution_checkpoint(feedback, f"Phase 04 · Refinement {name}")
         if raw_model_inst is None:
             extra_err = {
                 "XGBoost": _EVAL_XGB_ERROR,
@@ -1237,6 +1271,8 @@ def run_phase04_spatial_retraining(algorithm, parameters, context, feedback):
                 "MAE": mae,
             })
 
+        except InterruptedError:
+            raise
         except Exception as e:
             failed_models_p4.append({"algorithm": name, "reason": str(e)})
             append_log(f"Error in {name}: {str(e)}", log_path, feedback)

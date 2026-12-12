@@ -1,0 +1,151 @@
+"""Canonical Processing copy and translations for the eight UI languages."""
+KEYS=('intro','osw','run','outputs','preview','folder','none','cancelled','complete','review','pending','sensor','bands','height','limits','runtime','cancel','matrix','fit','epoch','map','median','slope','fusion','image','unavailable')
+ROWS={
+'en':[
+'Create Stage 3 SDB maps from the accepted monthly Medians and ICESat-2 points. CPU processing.',
+'Use accepted OSW polygon','Run Processing','Result map','Preview on map','Open results folder','No processing result yet.',
+'Cancelled. Partial files retained; no result accepted.','Processing complete. Choose a map to review.',
+'Monthly maps and combined Median','Accept an OSW polygon first, or leave OSW unchecked.',
+'Stage 3 currently supports Sentinel-2.','Complete all 12 spectral monthly Medians in step 3 first.',
+'Seafloor elevation · EGM2008 geoid · m · not tide-corrected',
+'Linear map legend: {minimum:.2f} to {maximum:.2f} m',
+'CPU runtime located; scientific validation pending.','Cancelling processing…',
+'Preparing month {month}: {done}/{total} blocks',
+'{model} · configuration {trial}/{trials} · spatial fold {fold}/{folds}',
+'MLP · epoch {epoch}, maximum {total}',
+'Map prediction · {done}/{total} blocks','Spatial Median 3×3 · {done}/{total}',
+'Slope ≤35° · {done}/{total}','Combined Median · {done}/{total}','Image complete · {model}',
+'Processing runtime unavailable. Use the new candidate launcher.'],
+'ar':[
+'إنتاج خرائط المرحلة الثالثة من صور Median الشهرية ونقط ICESat-2 المقبولة. التشغيل على CPU.',
+'استخدام مضلع OSW المقبول','تشغيل المعالجة','خريطة النتيجة','استعراض على الخريطة','فتح مجلد النتائج','لا توجد نتيجة معالجة حتى الآن.',
+'تم الإلغاء. الملفات الجزئية محفوظة ولم تُعتمد نتيجة.','اكتملت المعالجة. اختر خريطة لمراجعتها.',
+'الخرائط الشهرية وMedian المجمّعة','اعتمد مضلع OSW أولًا أو اترك الاختيار مغلقًا.',
+'المرحلة الثالثة تدعم Sentinel-2 حاليًا.','أكمل Median جميع الباندات الطيفية الـ12 في الخطوة الثالثة أولًا.',
+'منسوب القاع · جيود EGM2008 · متر · دون تصحيح المد والجزر',
+'مفتاح ألوان خطي: من {minimum:.2f} إلى {maximum:.2f} متر',
+'تم العثور على بيئة CPU؛ التحقق العلمي لم يُنفذ بعد.','جارٍ إلغاء المعالجة…',
+'تجهيز الشهر {month}: {done}/{total} جزء',
+'{model} · إعداد {trial}/{trials} · مجموعة تحقق {fold}/{folds}',
+'MLP · الدورة {epoch}، الحد الأقصى {total}',
+'إنتاج الخريطة · {done}/{total} جزء','Median مكاني 3×3 · {done}/{total}',
+'الميل ≤35° · {done}/{total}','Median المجمّعة · {done}/{total}','اكتملت الصورة · {model}',
+'بيئة المعالجة غير متاحة. افتح مشغّل الإصدار الجديد.'],
+'fr':[
+'Créer les cartes SDB de phase 3 à partir des médianes mensuelles et points ICESat-2 acceptés. CPU.',
+'Utiliser le polygone OSW accepté','Lancer le traitement','Carte résultat','Aperçu sur la carte','Ouvrir les résultats','Aucun résultat disponible.',
+'Annulé. Fichiers partiels conservés ; aucun résultat accepté.','Traitement terminé. Choisissez une carte.',
+'Cartes mensuelles et médiane combinée','Acceptez un polygone OSW ou décochez cette option.',
+'La phase 3 prend actuellement en charge Sentinel-2.','Complétez les médianes des 12 bandes spectrales à l’étape 3.',
+'Altitude du fond · géoïde EGM2008 · m · sans correction de marée',
+'Légende linéaire : {minimum:.2f} à {maximum:.2f} m',
+'Environnement CPU trouvé ; validation scientifique en attente.','Annulation du traitement…',
+'Préparation du mois {month} : {done}/{total} blocs',
+'{model} · configuration {trial}/{trials} · pli spatial {fold}/{folds}',
+'MLP · époque {epoch}, maximum {total}',
+'Prédiction cartographique · {done}/{total} blocs','Médiane spatiale 3×3 · {done}/{total}',
+'Pente ≤35° · {done}/{total}','Médiane combinée · {done}/{total}','Image terminée · {model}',
+'Environnement indisponible. Utilisez le nouveau lanceur.'],
+'sw':[
+'Tengeneza ramani za SDB hatua ya 3 kwa Median za miezi na pointi za ICESat-2 zilizokubaliwa. CPU.',
+'Tumia poligoni ya OSW iliyokubaliwa','Anza uchakataji','Ramani ya matokeo','Onyesha kwenye ramani','Fungua matokeo','Hakuna matokeo bado.',
+'Imesitishwa. Faili za sehemu zimehifadhiwa; hakuna matokeo yaliyokubaliwa.','Uchakataji umekamilika. Chagua ramani.',
+'Ramani za miezi na Median iliyounganishwa','Kubali poligoni ya OSW kwanza au zima chaguo hili.',
+'Hatua ya 3 inatumia Sentinel-2 kwa sasa.','Kamilisha Median za bendi zote 12 katika hatua ya 3.',
+'Mwinuko wa sakafu · geoid EGM2008 · m · bila marekebisho ya mawimbi',
+'Ufunguo wa rangi wa mstari: {minimum:.2f} hadi {maximum:.2f} m',
+'Mazingira ya CPU yamepatikana; uthibitishaji wa kisayansi unasubiri.','Inasitisha uchakataji…',
+'Kuandaa mwezi {month}: vipande {done}/{total}',
+'{model} · mpangilio {trial}/{trials} · kundi la eneo {fold}/{folds}',
+'MLP · mzunguko {epoch}, kiwango cha juu {total}',
+'Kutengeneza ramani · {done}/{total}','Median ya eneo 3×3 · {done}/{total}',
+'Mteremko ≤35° · {done}/{total}','Median iliyounganishwa · {done}/{total}','Picha imekamilika · {model}',
+'Mazingira hayapatikani. Tumia kizindua kipya.'],
+'ja':[
+'承認済み月別中央値画像とICESat-2点から段階3のSDB地図を作成します。CPU使用。',
+'承認済みOSWポリゴンを使用','処理を開始','結果地図','地図でプレビュー','結果フォルダーを開く','処理結果はまだありません。',
+'キャンセルしました。途中のファイルを保持し、結果は承認しません。','処理が完了しました。地図を選択してください。',
+'月別地図と統合中央値','OSWポリゴンを承認するか、この選択を解除してください。',
+'段階3は現在Sentinel-2に対応しています。','手順3で全12スペクトルバンドの月別中央値を作成してください。',
+'海底標高 · EGM2008ジオイド · m · 潮汐補正なし',
+'線形凡例：{minimum:.2f}～{maximum:.2f} m',
+'CPU環境を検出。科学的検証は未実施です。','処理をキャンセル中…',
+'月{month}の準備：{done}/{total}ブロック',
+'{model} · 設定{trial}/{trials} · 空間分割{fold}/{folds}',
+'MLP · エポック{epoch}、最大{total}',
+'地図予測 · {done}/{total}ブロック','空間中央値3×3 · {done}/{total}',
+'傾斜≤35° · {done}/{total}','統合中央値 · {done}/{total}','画像完了 · {model}',
+'処理環境がありません。新しいランチャーを使用してください。'],
+'zh':[
+'使用已接受的月度中值影像和ICESat-2点生成第三阶段SDB地图。使用CPU。',
+'使用已接受的OSW多边形','开始处理','结果地图','在地图上预览','打开结果文件夹','暂无处理结果。',
+'已取消。保留部分文件，未接受任何结果。','处理完成。请选择地图。',
+'月度地图和合并中值','请先接受OSW多边形，或取消此选项。',
+'第三阶段目前支持Sentinel-2。','请先在步骤3完成全部12个光谱波段的月度中值。',
+'海底高程 · EGM2008大地水准面 · 米 · 未校正潮汐',
+'线性图例：{minimum:.2f}至{maximum:.2f}米',
+'已找到CPU环境；尚未进行科学验证。','正在取消处理…',
+'准备月份{month}：{done}/{total}块',
+'{model} · 配置{trial}/{trials} · 空间折{fold}/{folds}',
+'MLP · 轮次{epoch}，最多{total}',
+'地图预测 · {done}/{total}块','空间中值3×3 · {done}/{total}',
+'坡度≤35° · {done}/{total}','合并中值 · {done}/{total}','影像完成 · {model}',
+'处理环境不可用。请使用新启动器。'],
+'it':[
+'Crea mappe SDB della fase 3 dalle mediane mensili e dai punti ICESat-2 accettati. CPU.',
+'Usa il poligono OSW accettato','Avvia elaborazione','Mappa risultante','Anteprima sulla mappa','Apri risultati','Nessun risultato disponibile.',
+'Annullato. File parziali conservati; nessun risultato accettato.','Elaborazione completata. Scegli una mappa.',
+'Mappe mensili e mediana combinata','Accetta un poligono OSW oppure deseleziona questa opzione.',
+'La fase 3 supporta attualmente Sentinel-2.','Completa le mediane delle 12 bande spettrali al passaggio 3.',
+'Quota del fondale · geoide EGM2008 · m · senza correzione di marea',
+'Legenda lineare: da {minimum:.2f} a {maximum:.2f} m',
+'Ambiente CPU trovato; verifica scientifica non eseguita.','Annullamento elaborazione…',
+'Preparazione mese {month}: {done}/{total} blocchi',
+'{model} · configurazione {trial}/{trials} · gruppo spaziale {fold}/{folds}',
+'MLP · epoca {epoch}, massimo {total}',
+'Previsione mappa · {done}/{total} blocchi','Mediana spaziale 3×3 · {done}/{total}',
+'Pendenza ≤35° · {done}/{total}','Mediana combinata · {done}/{total}','Immagine completata · {model}',
+'Ambiente non disponibile. Usa il nuovo programma di avvio.'],
+'el':[
+'Δημιουργία χαρτών SDB φάσης 3 από αποδεκτές μηνιαίες διάμεσους και σημεία ICESat-2. CPU.',
+'Χρήση αποδεκτού πολυγώνου OSW','Έναρξη επεξεργασίας','Χάρτης αποτελέσματος','Προεπισκόπηση στον χάρτη','Άνοιγμα αποτελεσμάτων','Δεν υπάρχει ακόμη αποτέλεσμα.',
+'Ακυρώθηκε. Τα μερικά αρχεία διατηρούνται, χωρίς αποδοχή αποτελέσματος.','Η επεξεργασία ολοκληρώθηκε. Επιλέξτε χάρτη.',
+'Μηνιαίοι χάρτες και συνδυασμένη διάμεσος','Αποδεχτείτε πολύγωνο OSW ή καταργήστε την επιλογή.',
+'Η φάση 3 υποστηρίζει προς το παρόν Sentinel-2.','Ολοκληρώστε τις διάμεσους και των 12 φασματικών ζωνών στο βήμα 3.',
+'Υψόμετρο πυθμένα · γεωειδές EGM2008 · m · χωρίς διόρθωση παλίρροιας',
+'Γραμμικό υπόμνημα: {minimum:.2f} έως {maximum:.2f} m',
+'Βρέθηκε περιβάλλον CPU, χωρίς επιστημονική επαλήθευση ακόμη.','Ακύρωση επεξεργασίας…',
+'Προετοιμασία μήνα {month}: {done}/{total} τμήματα',
+'{model} · ρύθμιση {trial}/{trials} · χωρικό τμήμα {fold}/{folds}',
+'MLP · εποχή {epoch}, μέγιστο {total}',
+'Πρόβλεψη χάρτη · {done}/{total}','Χωρική διάμεσος 3×3 · {done}/{total}',
+'Κλίση ≤35° · {done}/{total}','Συνδυασμένη διάμεσος · {done}/{total}','Ολοκλήρωση εικόνας · {model}',
+'Μη διαθέσιμο περιβάλλον. Χρησιμοποιήστε τον νέο εκκινητή.']}
+CATALOG={code:dict(zip(KEYS,values,strict=True)) for code,values in ROWS.items()}
+
+
+def text(code,key,**values):
+    from .ui_localization import text as display_text
+    return display_text(CATALOG['en'][key],code).format(**values)
+
+EXTRA={
+'en':('Training','Combined Median'),'ar':('التدريب','Median المجمّعة'),
+'fr':('Entraînement','Médiane combinée'),'sw':('Mafunzo','Median iliyounganishwa'),
+'ja':('学習','統合中央値'),'zh':('训练','合并中值'),
+'it':('Addestramento','Mediana combinata'),'el':('Εκπαίδευση','Συνδυασμένη διάμεσος')}
+for code,values in EXTRA.items():CATALOG[code].update(train=values[0],combined=values[1])
+
+CANCEL_LABELS={'en':'Cancel task','ar':'إلغاء المهمة','fr':'Annuler la tâche','sw':'Sitisha kazi',
+'ja':'タスクをキャンセル','zh':'取消任务','it':'Annulla attività','el':'Ακύρωση εργασίας'}
+for code,label in CANCEL_LABELS.items():CATALOG[code]['cancelbutton']=label
+
+EVALUATION={
+'en':'{model} · internal spatial holdout: R² {R2:.3f}, RMSE {RMSE:.2f} m · score {score:.2f}/100 · wins {wins}/20; not external validation',
+'ar':'{model} · تقييم مكاني داخلي: R² {R2:.3f}، RMSE {RMSE:.2f} م · الدرجة {score:.2f}/100 · الفوز {wins}/20؛ ليس تحققًا خارجيًا',
+'fr':'{model} · évaluation spatiale interne : R² {R2:.3f}, RMSE {RMSE:.2f} m · score {score:.2f}/100 · victoires {wins}/20 ; sans validation externe',
+'sw':'{model} · tathmini ya ndani ya eneo: R² {R2:.3f}, RMSE {RMSE:.2f} m · alama {score:.2f}/100 · ushindi {wins}/20; si uthibitishaji wa nje',
+'ja':'{model} · 内部空間評価：R² {R2:.3f}、RMSE {RMSE:.2f} m · スコア{score:.2f}/100 · 勝利{wins}/20、外部検証なし',
+'zh':'{model} · 内部空间评估：R² {R2:.3f}，RMSE {RMSE:.2f}米 · 得分{score:.2f}/100 · 获胜{wins}/20，非外部验证',
+'it':'{model} · valutazione spaziale interna: R² {R2:.3f}, RMSE {RMSE:.2f} m · punteggio {score:.2f}/100 · vittorie {wins}/20; non validazione esterna',
+'el':'{model} · εσωτερική χωρική αξιολόγηση: R² {R2:.3f}, RMSE {RMSE:.2f} m · βαθμός {score:.2f}/100 · νίκες {wins}/20, όχι εξωτερική επικύρωση'}
+for code,label in EVALUATION.items():CATALOG[code]['evaluation']=label

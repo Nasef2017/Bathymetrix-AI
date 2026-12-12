@@ -13,6 +13,7 @@
 import os
 import tarfile
 import urllib.request
+from ...infrastructure.secure_http import open_https, validate_https
 from urllib.parse import urlparse
 
 from qgis.PyQt.QtCore import QCoreApplication, QVariant
@@ -259,13 +260,11 @@ class TidalDatumConverter(QgsProcessingAlgorithm):
         download_success = False
         for url in [GOT410C_REMOTE_URL, GOT410C_FALLBACK_URL]:
             try:
-                parsed_url = urlparse(url)
-                if parsed_url.scheme.lower() not in ("http", "https"):
-                    raise ValueError(f"Disallowed URL scheme '{parsed_url.scheme}'. Only 'http' and 'https' are permitted.")
+                validate_https(url, {"earth.gsfc.nasa.gov"})
                 
                 feedback.pushInfo(f"Connecting to: {url}")
-                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
-                with urllib.request.urlopen(req, timeout=90) as response, open(archive_path, "wb") as out_file:  # nosec B310
+                req = urllib.request.Request(url, headers={"User-Agent": "Bathymetrix-AI/9.0 (QGIS GOT4.10c)"})
+                with open_https(req, timeout=90, hosts={"earth.gsfc.nasa.gov"}) as response, open(archive_path, "wb") as out_file:
                     total_length = response.getheader("content-length")
                     total_bytes = int(total_length) if total_length else 44325003
                     downloaded = 0
@@ -278,6 +277,8 @@ class TidalDatumConverter(QgsProcessingAlgorithm):
                         if not buffer:
                             break
                         downloaded += len(buffer)
+                        if downloaded > 64 * 1024 * 1024:
+                            raise ValueError("GOT4.10c archive exceeds the download limit")
                         out_file.write(buffer)
                         pct = int((downloaded / total_bytes) * 50)
                         if pct != last_pct:
@@ -301,20 +302,46 @@ class TidalDatumConverter(QgsProcessingAlgorithm):
                 f"Please check your internet connection, or manually place the GOT4.10c .nc files into: {target_dir}"
             )
 
+        import hashlib
+        from ...core.studio_adapters.tidal_datum import ARCHIVE_SHA
+        with open(archive_path, 'rb') as stream:
+            if hashlib.file_digest(stream, 'sha256').hexdigest() != ARCHIVE_SHA:
+                raise QgsProcessingException('GOT4.10c archive checksum mismatch; download refused')
         feedback.pushInfo("Extracting GOT4.10c constituent archive...")
         try:
+            import tempfile
+            from pathlib import PurePosixPath
             with tarfile.open(archive_path, "r:*") as tar:
+                expected = {name.lower() for name in GOT410C_CONSTITUENTS}
+                selected = {}
                 for member in tar.getmembers():
-                    # Flatten filename
-                    member_name = os.path.basename(member.name).lower()
-                    if member_name.endswith(".nc"):
+                    path = PurePosixPath(member.name)
+                    member_name = path.name.lower()
+                    if member_name not in expected or len(path.parts) < 2 or path.parts[-2] != 'grids_oceantide_netcdf':
+                        continue
+                    if path.is_absolute() or '..' in path.parts or not member.isfile():
+                        raise ValueError("Unsafe GOT constituent entry")
+                    if member_name in selected or not 0 < member.size <= 32 * 1024 * 1024:
+                        raise ValueError("Duplicate or invalid GOT constituent")
+                    selected[member_name] = member
+                if set(selected) != expected:
+                    raise ValueError("GOT NetCDF constituent set is incomplete")
+                # Stage the complete set before replacing any installed constituent.
+                with tempfile.TemporaryDirectory(prefix='got-stage-', dir=target_dir) as staging:
+                    for member_name, member in selected.items():
                         source_f = tar.extractfile(member)
-                        if source_f:
-                            with open(os.path.join(target_dir, member_name), "wb") as target_f:
-                                target_f.write(source_f.read())
+                        if source_f is None:
+                            raise ValueError("GOT constituent cannot be read")
+                        with source_f, open(os.path.join(staging, member_name), "wb") as target_f:
+                            data = source_f.read(member.size + 1)
+                            if len(data) != member.size:
+                                raise ValueError("GOT constituent size mismatch")
+                            target_f.write(data)
+                    for member_name in selected:
+                        os.replace(os.path.join(staging, member_name), os.path.join(target_dir, member_name))
             feedback.pushInfo("✔ GOT4.10c extraction completed successfully.")
         except Exception as ex_err:
-            feedback.pushWarning(f"Archive extraction warning: {ex_err}")
+            raise QgsProcessingException(f"GOT4.10c extraction failed: {ex_err}") from ex_err
 
         try:
             if os.path.exists(archive_path):
@@ -596,3 +623,10 @@ class TidalDatumConverter(QgsProcessingAlgorithm):
 
         feedback.pushInfo(f"\n✔ Successfully transformed {count} features to datum: {tgt_name}")
         return {self.OUTPUT: dest_id}
+
+    def createCustomParametersWidget(self, parent=None):
+        try:
+            from ..execution_dialog import create_controllable_dialog
+        except (ImportError, ValueError):
+            from qgis_interface.execution_dialog import create_controllable_dialog
+        return create_controllable_dialog(self, parent)

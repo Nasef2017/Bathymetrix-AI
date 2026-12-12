@@ -588,3 +588,10 @@ class Sentinel2DownloaderAlgorithm(QgsProcessingAlgorithm):
 
         log("Satellite Imagery Downloader processing finished successfully!")
         return output_dict
+
+    def createCustomParametersWidget(self, parent=None):
+        try:
+            from ..execution_dialog import create_controllable_dialog
+        except (ImportError, ValueError):
+            from qgis_interface.execution_dialog import create_controllable_dialog
+        return create_controllable_dialog(self, parent)

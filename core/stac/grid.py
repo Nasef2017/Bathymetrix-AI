@@ -150,6 +150,10 @@ def read_raster_into_grid(
     elif (url_or_path.startswith("http://") or url_or_path.startswith("https://")) and not url_or_path.startswith("/vsicurl/"):
         read_path = f"/vsicurl/{url_or_path}"
 
+    if read_path.startswith('/vsicurl/'):
+        from ...infrastructure.secure_http import validate_https
+        validate_https(read_path[len('/vsicurl/'):])
+
     env_kwargs = {
         "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
         "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif,.TIF",

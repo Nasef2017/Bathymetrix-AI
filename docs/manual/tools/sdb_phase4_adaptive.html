@@ -1,0 +1,485 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3.4 Phase 04: Adaptive Spatial Refinement</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="../README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>3.4 Phase 04: Adaptive Spatial Refinement</h1>
+<p><code>sdb_tools:sdb_phase4_adaptive</code> · 3. Step-by-Step Modular Pipeline</p>
+<h2>Purpose and appropriate use</h2>
+<p>Refine an existing SDB map using controls, mathematical corrections or configured stacked ML predictors. Appropriate only when controls and selected predictor components are scientifically justified.</p>
+<h2>Data contract</h2>
+<p>Required global depth raster, original feature raster, training/control points, target field and output folder; optional mask/log. All grids and point target levels must be compatible. CRS must support metre distances. Controls used to correct cannot serve as independent validation.</p>
+<p>Required/optional status below is the QGIS definition. Operational conditions in the interaction section take precedence when enabling a branch. Unknown scale, datum or CRS must be resolved from source metadata; the code cannot reconstruct missing provenance.</p>
+<h2>Exact parameters</h2>
+<table>
+<thead>
+<tr>
+  <th>Name</th>
+  <th>Interface description</th>
+  <th>Type</th>
+  <th>Default</th>
+  <th>Optional / advanced</th>
+  <th>Bounds or options / parent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>INPUT_GLOBAL_RASTER</td>
+  <td>Input Phase 03 Depth Map</td>
+  <td>raster</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>INPUT_ORIGINAL_FEAT</td>
+  <td>Input Feature Stack (Phase 01)</td>
+  <td>raster</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>INPUT_MASK</td>
+  <td>Input Water Mask</td>
+  <td>raster</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>INPUT_TRAIN</td>
+  <td>Residual Calibration Points</td>
+  <td>vector</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>FIELD_TRAIN</td>
+  <td>Depth Field</td>
+  <td>field</td>
+  <td>ortho_h</td>
+  <td>no</td>
+  <td>parent INPUT_TRAIN</td>
+</tr>
+<tr>
+  <td>STACK_COMPONENTS</td>
+  <td>Features for Retraining</td>
+  <td>enum</td>
+  <td>[1, 2]</td>
+  <td>no</td>
+  <td>0: Feature Stack (Phase 01); 1: Phase 03 Depth Map; 2: Residual Error Grid; multiple selections</td>
+</tr>
+<tr>
+  <td>SELECTED_ALGOS</td>
+  <td>Refinement Algorithms</td>
+  <td>enum</td>
+  <td>[3, 12, 13, 14, 15, 17]</td>
+  <td>no</td>
+  <td>0: Linear Regression; 1: Random Forest; 2: Gradient Boosting; 3: Extra Trees; 4: Ridge; 5: Lasso; 6: ElasticNet; 7: KNN; 8: Decision Tree; 9: MLP (Neural Net); 10: SVR; 11: Huber Regressor; 12: XGBoost; 13: LightGBM; 14: CatBoost; 15: Ensemble (Average); 16: Ensemble (Median); 17: Ensemble (Stacking); 18: Ensemble (Uncertainty-Weighted Fusion); multiple selections</td>
+</tr>
+<tr>
+  <td>OPTIMIZER_METHOD</td>
+  <td>Optimizer</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: Random Search; 1: Grid Search; 2: Bayesian Search</td>
+</tr>
+<tr>
+  <td>COLLISION_HANDLING</td>
+  <td>Collision Handling</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: Keep All; 1: Highest Conf; 2: Closest; 3: Hybrid; 4: Strict Center</td>
+</tr>
+<tr>
+  <td>N_ITERATIONS</td>
+  <td>Optimization Iterations</td>
+  <td>number</td>
+  <td>10</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>ENABLE_DEPTH_VARIANCE_CORR</td>
+  <td>🎛️ Enable Depth Variance Correction (Datum Mean Shift)</td>
+  <td>boolean</td>
+  <td>false</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>ENABLE_SPATIAL_RESIDUAL_CORR</td>
+  <td>📍 Enable Spatial Residual Correction (KNN / Kriging Error Grid)</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>RESIDUAL_INTERP_METHOD</td>
+  <td>📍 Spatial Residual Interpolation Method</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: Standard KNN; 1: Robust KNN (Huber Weights); 2: Gaussian Process / Kriging</td>
+</tr>
+<tr>
+  <td>KNN_NEIGHBORS</td>
+  <td>📍 KNN Nearest Neighbors (K)</td>
+  <td>number</td>
+  <td>15</td>
+  <td>no / advanced</td>
+  <td>min 1.0; max 100.0</td>
+</tr>
+<tr>
+  <td>SPATIAL_CV</td>
+  <td>🌍 Enable Spatial Block Cross-Validation</td>
+  <td>boolean</td>
+  <td>false</td>
+  <td>no / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>ENSEMBLE_SIZE</td>
+  <td>📊 Ensemble Size (Top N Models to blend)</td>
+  <td>number</td>
+  <td>3</td>
+  <td>no / advanced</td>
+  <td>min 2.0; max 5.0</td>
+</tr>
+<tr>
+  <td>FEATURE_CORR_METHOD</td>
+  <td>Feature Correlation Method</td>
+  <td>enum</td>
+  <td>3</td>
+  <td>no</td>
+  <td>0: Disabled; 1: Pearson (Linear); 2: Spearman (Rank); 3: Automatic-RANSAC; 4: Automatic-Random Forest</td>
+</tr>
+<tr>
+  <td>FEATURE_CORR_THRESHOLD</td>
+  <td>Feature Correlation Threshold</td>
+  <td>enum</td>
+  <td>2</td>
+  <td>no</td>
+  <td>0: 0.0; 1: 0.1; 2: 0.2; 3: 0.3; 4: 0.4; 5: 0.5; 6: 0.6; 7: 0.7; 8: 0.8; 9: 0.9; 10: 1.0</td>
+</tr>
+<tr>
+  <td>MEDIAN_SIZE</td>
+  <td>Output Median Filter Size</td>
+  <td>number</td>
+  <td>3</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>OUTPUT_FOLDER</td>
+  <td>Output Folder</td>
+  <td>folderDestination</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>LOG_FILE</td>
+  <td>Log File (Optional)</td>
+  <td>file</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>All files (<em>.</em>)</td>
+</tr>
+<tr>
+  <td>TRAIN_TEST_SPLIT</td>
+  <td>Training Data Ratio (e.g., 0.8 for 80%)</td>
+  <td>number</td>
+  <td>0.8</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>RANDOM_STATE</td>
+  <td>Random State</td>
+  <td>number</td>
+  <td>42</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>NUM_THREADS</td>
+  <td>Num Threads (n_jobs)</td>
+  <td>number</td>
+  <td>-1</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>OUTPUT_FORMAT</td>
+  <td>Output Format</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no / advanced</td>
+  <td>0: float32; 1: float64; 2: uint16</td>
+</tr>
+<tr>
+  <td>CV_FOLDS</td>
+  <td>ML Cross-Validation Folds</td>
+  <td>number</td>
+  <td>5</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>MAX_GPR_SAMPLES</td>
+  <td>Max GPR Training Samples</td>
+  <td>number</td>
+  <td>1500</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>PARAM_RF</td>
+  <td>RF Params</td>
+  <td>string</td>
+  <td>'n_estimators':[100, 500], 'max_depth':[10, 30]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_GB</td>
+  <td>GB Params</td>
+  <td>string</td>
+  <td>'n_estimators':[100, 300], 'learning_rate':[0.05, 0.1]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_ET</td>
+  <td>ET Params</td>
+  <td>string</td>
+  <td>'n_estimators':[100, 500], 'max_depth':[10, 30]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_SVR</td>
+  <td>SVR Params</td>
+  <td>string</td>
+  <td>'C':[1, 10, 100], 'kernel':['rbf'], 'cache_size':[1000], 'max_iter':[20000]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_MLP</td>
+  <td>MLP Params</td>
+  <td>string</td>
+  <td>'hidden_layer_sizes':[(100,), (50, 50)], 'max_iter':[500]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_RIDGE</td>
+  <td>Ridge Params</td>
+  <td>string</td>
+  <td>'alpha':[0.1, 1.0]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_LASSO</td>
+  <td>Lasso Params</td>
+  <td>string</td>
+  <td>'alpha':[0.01, 0.1]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_ELASTICNET</td>
+  <td>ElasticNet Params</td>
+  <td>string</td>
+  <td>'l1_ratio':[0.5]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_KNN</td>
+  <td>KNN Params</td>
+  <td>string</td>
+  <td>'n_neighbors':[5, 10]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_DT</td>
+  <td>Decision Tree Params</td>
+  <td>string</td>
+  <td>'max_depth':[5, 10]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_HUBER</td>
+  <td>Huber Params</td>
+  <td>string</td>
+  <td>'epsilon':[1.1, 1.35, 1.5]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_XGB</td>
+  <td>XGBoost Params</td>
+  <td>string</td>
+  <td>'n_estimators':[100, 200], 'max_depth':[4, 6], 'learning_rate':[0.05, 0.1]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_LGBM</td>
+  <td>LightGBM Params</td>
+  <td>string</td>
+  <td>'n_estimators':[100, 200], 'max_depth':[4, 6], 'learning_rate':[0.05, 0.1]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_CATBOOST</td>
+  <td>CatBoost Params</td>
+  <td>string</td>
+  <td>'iterations':[100, 200], 'depth':[4, 6], 'learning_rate':[0.05, 0.1]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>REMOVE_POSITIVES</td>
+  <td>🧽 [Cleanup] Remove Positive Depths (&gt;= 0)</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>ENABLE_SLOPE_FILTER</td>
+  <td>🧽 [Cleanup] Apply Slope Filter (Remove sharp jumps)</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>SLOPE_THRESHOLD</td>
+  <td>🧽 [Cleanup] Slope Filter Threshold (Degrees)</td>
+  <td>number</td>
+  <td>35.0</td>
+  <td>yes / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>MAX_DEPTH_THRESHOLD</td>
+  <td>🧽 [Cleanup] Max Depth Threshold (e.g. -30.0)</td>
+  <td>number</td>
+  <td>-30.0</td>
+  <td>yes / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>SCORE_SELECTION_STRATEGY</td>
+  <td>🎯 [Auto-ML Ranking] Model Selection Strategy / Criterion</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no / advanced</td>
+  <td>0: Winner Stability (Monte Carlo Sensitivity Analysis) [Default]; 1: Highest SDB Composite Score (Max Baseline Score 0-100); 2: Highest R² Accuracy; 3: Lowest RMSE (Minimum Vertical Error); 4: Lowest wMAPE (%); 5: Lowest |Bias| (Zero-Mean Residual Offset); 6: Lowest MAE (Mean Absolute Error)</td>
+</tr>
+<tr>
+  <td>SCORE_METRICS</td>
+  <td>⚖️ [Score Equation] Included Evaluation Metrics (Auto-Balanced)</td>
+  <td>enum</td>
+  <td>[0, 1, 2, 3, 4]</td>
+  <td>no / advanced</td>
+  <td>0: R² Accuracy (Correlation &amp; Explained Variance); 1: RMSE (Root Mean Squared Vertical Error); 2: wMAPE (Weighted Mean Absolute Percentage Error); 3: |Bias| (Zero-Mean Residual Shift Offset); 4: MAE (Mean Absolute Error); multiple selections</td>
+</tr>
+<tr>
+  <td>SCORE_CUSTOM_CONFIG</td>
+  <td>🎛️ [Custom Score Matrix] Optional Weights (e.g. 'R2: 50, MAE: 50') &amp; Simulation Settings</td>
+  <td>string</td>
+  <td>R2: 35, RMSE: 30, wMAPE: 20, Bias: 15, Rounds: 20, Variation: +/-35%</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+</tbody>
+</table>
+<h2>Interactions and parameter selection</h2>
+<p>STACK_COMPONENTS selects which feature/baseline/residual predictors are present. ENABLE_DEPTH_VARIANCE_CORR and ENABLE_SPATIAL_RESIDUAL_CORR determine correction components; RESIDUAL_INTERP_METHOD, KNN_NEIGHBORS and MAX_GPR_SAMPLES control the selected spatial method. Mathematical correction can bypass ML benchmarking, so a benchmark CSV is not guaranteed. Model, score, CV and cleanup controls follow their own Phase 04 defaults.</p>
+<h2>Implemented processing</h2>
+<p>Extract baseline/control pairs → derive residual and optional depth-dependent correction → interpolate a spatial residual if enabled → either apply the mathematical additive branch or build the selected predictor stack and benchmark/refit adaptive regressors → write corrected/refined map, uncertainty and enabled cleanup stages. Consult the branch conditions in run_phase04_spatial_retraining; this is not identical to Studio correction.</p>
+<p>Equations and symbol definitions: <a href="../Methodology.html">Methodology — Vertical alignment, tidal levels and correction</a>. The normative branch is <code>run_phase04_spatial_retraining</code>; this manual does not infer accuracy from the method name.</p>
+<h2>Outputs and interpretation</h2>
+<p>These are primary implemented filenames/templates, not a guarantee that every optional output exists. <code>&lt;...&gt;</code> denotes a source-derived substitution, not a literal directory name.</p>
+<table>
+<thead>
+<tr>
+  <th>Filename / template</th>
+  <th>Location</th>
+  <th>Contents and interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>4-Residual_Error_Map.tif</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Estimated spatial residual correction in target units, when enabled.</td>
+</tr>
+<tr>
+  <td>Phase4_Adaptive_Depth_Raw.tif; Phase4_Adaptive_Depth.tif</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Mathematical correction branch raw/final surfaces.</td>
+</tr>
+<tr>
+  <td>Phase4_Input_Stack.tif; 4-Refined_Model.tif</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Conditional ML refinement predictor stack and prediction.</td>
+</tr>
+<tr>
+  <td>4-Refined_Uncertainty.tif</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Empirical uncertainty proxy where fitting succeeds.</td>
+</tr>
+<tr>
+  <td>4_All_Algorithms_Benchmark.csv; 4_Phase04_Adaptive_Model.pkl</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Conditional adaptive-model comparison/export, not loaded by hardened project resume.</td>
+</tr>
+<tr>
+  <td>4_Phase04_Depth_Cleaned.tif; 4_Phase04_Depth_SlopeFiltered.tif; 4_Phase04_Depth_NoPositives.tif</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Enabled cleanup intermediates.</td>
+</tr>
+</tbody>
+</table>
+<h3>Declared QGIS output definitions</h3>
+<table>
+<thead>
+<tr>
+  <th>Output key</th>
+  <th>Description</th>
+  <th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>OUTPUT_FOLDER</td>
+  <td>Output Folder</td>
+  <td>outputFolder</td>
+</tr>
+<tr>
+  <td>OUTPUT_FINAL</td>
+  <td>Output Final Adaptive Depth Map</td>
+  <td>outputRaster</td>
+</tr>
+<tr>
+  <td>BEST_R2</td>
+  <td>Best Adaptive Model R2 Score</td>
+  <td>outputNumber</td>
+</tr>
+</tbody>
+</table>
+<h2>Assumptions, limitations and common failures</h2>
+<p>Incompatible raster grids/CRS, too few usable controls, controls concentrated in a small region, residual extrapolation far from controls, unsupported stack combinations, GPR cost and positive-depth cleanup losses. Refinement is not guaranteed to improve independent accuracy.</p>
+<p><a href="../Tools.html">Back to public tool inventory</a></p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

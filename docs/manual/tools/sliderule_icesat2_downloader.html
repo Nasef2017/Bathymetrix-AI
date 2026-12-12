@@ -1,0 +1,159 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2.2 ICESat-2 Data Downloader (ATL24)</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="../README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>2.2 ICESat-2 Data Downloader (ATL24)</h1>
+<p><code>sdb_tools:sliderule_icesat2_downloader</code> · 2. Data Acquisition &amp; Datum</p>
+<h2>Purpose and appropriate use</h2>
+<p>Query ATL24 bathymetric observations through SlideRule and apply the selected scientific filters. Use for reference acquisition, not as automatic validation of the reference levels.</p>
+<h2>Data contract</h2>
+<p>AOI polygon, start/end dates, output feature sink; version/scenario/confidence/track/cycle/beam controls. Authenticated SlideRule GitHub access is needed. AOI is transformed to WGS84; inspect output coordinate CRS and height field provenance before modelling. ATL24 orthometric and ellipsoidal levels must not be interchanged.</p>
+<p>Required/optional status below is the QGIS definition. Operational conditions in the interaction section take precedence when enabling a branch. Unknown scale, datum or CRS must be resolved from source metadata; the code cannot reconstruct missing provenance.</p>
+<h2>Exact parameters</h2>
+<table>
+<thead>
+<tr>
+  <th>Name</th>
+  <th>Interface description</th>
+  <th>Type</th>
+  <th>Default</th>
+  <th>Optional / advanced</th>
+  <th>Bounds or options / parent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>INPUT</td>
+  <td>Input AOI (Shapefile/Polygon)</td>
+  <td>source</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>ATL24_VERSION</td>
+  <td>ATL24 Product Version</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: Latest Available Release; 1: 003 (ATL03 Rel 007 — Released 2026-11-12); 2: 002 (ATL03 Rel 006); 3: 001 (Initial Archive Release)</td>
+</tr>
+<tr>
+  <td>SCENARIO</td>
+  <td>Scenario / Data Product</td>
+  <td>enum</td>
+  <td>6</td>
+  <td>no</td>
+  <td>0: 1. Quick Access (All Data); 1: 2. Single Track (Requires RGT); 2: 3. Detailed Track (Classified); 3: 4. ATL03 Photons (Raw Data); 4: 5. ATL03 + YAPC (Cleaned Raw Data); 5: 6. ATL06 Surface Height; 6: 7. ATL24 Bathymetry (Filtered)</td>
+</tr>
+<tr>
+  <td>USE_CONF</td>
+  <td>Apply Confidence Filter?</td>
+  <td>boolean</td>
+  <td>false</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>CONF_THRESHOLD</td>
+  <td>Confidence Threshold</td>
+  <td>number</td>
+  <td>0.9</td>
+  <td>yes</td>
+  <td>min 0.0; max 1.0</td>
+</tr>
+<tr>
+  <td>TIME_START</td>
+  <td>Start Time (YYYY-MM-DD)</td>
+  <td>string</td>
+  <td>2019-10-01</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>TIME_END</td>
+  <td>End Time (YYYY-MM-DD)</td>
+  <td>string</td>
+  <td>2019-11-01</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>RGT</td>
+  <td>RGT</td>
+  <td>number</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>CYCLE</td>
+  <td>Cycle</td>
+  <td>number</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>BEAM</td>
+  <td>Beam</td>
+  <td>string</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>OUTPUT</td>
+  <td>Output Layer</td>
+  <td>vectorDestination</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+</tbody>
+</table>
+<h2>Interactions and parameter selection</h2>
+<p>ATL24_VERSION index 0 requests latest; do not cite a fixed product version without checking returned metadata. SCENARIO and USE_CONF/CONF_THRESHOLD alter selection. Optional RGT/CYCLE/BEAM narrow coverage. The versioned product citation must match the actual returned release. The default date interval is in 2019 and must be changed deliberately for other periods.</p>
+<h2>Implemented processing</h2>
+<p>Validate AOI and UTC date bounds → authenticate/fetch through SlideRuleProvider → apply shared ATL24 filters → record release/provider/timestamp provenance → write the selected point sink and log. A date-only end time includes the whole UTC day; future end times are capped at current UTC time. Nonmatching/empty results raise a processing error.</p>
+<p>Equations and symbol definitions: <a href="../Methodology.html">Methodology — Vertical alignment, tidal levels and correction</a>. The normative branch is <code>processAlgorithm / SlideRuleProvider.fetch</code>; this manual does not infer accuracy from the method name.</p>
+<h2>Outputs and interpretation</h2>
+<p>These are primary implemented filenames/templates, not a guarantee that every optional output exists. <code>&lt;...&gt;</code> denotes a source-derived substitution, not a literal directory name.</p>
+<table>
+<thead>
+<tr>
+  <th>Filename / template</th>
+  <th>Location</th>
+  <th>Contents and interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>User-selected OUTPUT destination</td>
+  <td>OUTPUT</td>
+  <td>Point vector with available acquisition fields acq_datetime/acq_date/acq_year/acq_month, scientific attributes and retrieval provenance.</td>
+</tr>
+<tr>
+  <td>&lt;output_stem&gt;_log.txt</td>
+  <td>Beside OUTPUT when file-backed</td>
+  <td>Query/filter log; temporary fallback icesat2_downloader_log.txt under sliderule_qgis_temp.</td>
+</tr>
+</tbody>
+</table>
+<h3>Declared QGIS output definitions</h3>
+<table>
+<thead>
+<tr>
+  <th>Output key</th>
+  <th>Description</th>
+  <th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>OUTPUT</td>
+  <td>Output Layer</td>
+  <td>outputVector</td>
+</tr>
+</tbody>
+</table>
+<h2>Assumptions, limitations and common failures</h2>
+<p>Missing/expired authorization, invalid AOI/time order, no tracks in period, filter-selected empty data, unavailable service/version and coordinate/height interpretation mistakes. Live auth was not exercised by this documentation task; never include tokens in example reports.</p>
+<p><a href="../Tools.html">Back to public tool inventory</a></p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

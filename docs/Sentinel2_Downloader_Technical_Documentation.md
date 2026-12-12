@@ -1,15 +1,18 @@
 # Bathymetrix-AI: Satellite Imagery Downloader & Temporal Composite
+
+> Bathymetrix-AI v9.0 public Toolbox documentation. Studio has a separate imagery workflow.
+
 ### Sentinel-2A, Landsat-8, and Landsat-9 Surface Reflectance Ingestion Engine
 ### Technical Architecture, User Guide & Scientific Specification
 
 
-> v8.0 documentation synchronization (2026-10-27). This document describes the integrated Bathymetrix-AI Satellite Imagery Downloader and Temporal Composite module. The QA table below records implementation specifications and capabilities.
+> Module history: introduced/documented in v8.0 (2026-10-27); retained in the v9.0 documentation set. This document describes the integrated Bathymetrix-AI Satellite Imagery Downloader and Temporal Composite module. The QA table below records implementation specifications and capabilities.
 
 ---
 
 ## 1. Executive Summary
 
-The **Satellite Imagery Downloader (Earth Search STAC)** is a dedicated, production-grade remote sensing data acquisition module integrated directly into the **Bathymetrix-AI** QGIS plugin under section **`2. Data Acquisition & Datum`**.
+The **Satellite Imagery Downloader (Earth Search STAC)** is a dedicated, remote sensing data acquisition module integrated directly into the **Bathymetrix-AI** QGIS plugin under section **`2. Data Acquisition & Datum`**.
 
 The tool enables coastal researchers, hydrographers, and geospatial analysts to search, stream, normalize, quality-filter, and composite Bottom-of-Atmosphere (BOA) Surface Reflectance imagery directly within QGIS. It interfaces with the **Element 84 Earth Search STAC API**, supporting exactly three optical satellite platforms:
 
@@ -18,7 +21,7 @@ The tool enables coastal researchers, hydrographers, and geospatial analysts to 
 3. **Landsat-9** — OLI-2 Collection 2 Level-2 Surface Reflectance (USGS / NASA).
 
 > [!IMPORTANT]
-> **Strict Satellite Exclusions**: In accordance with the system specification, **Sentinel-2B** and **Sentinel-2C** are strictly excluded from all search queries, satellite selectors, validation checks, and download workflows. Any legacy configuration attempting to query 2B or 2C is safely intercepted with a user notice and rejected. No other platforms (such as Sentinel-1 or older Landsat sensors) are permitted.
+> **Strict Satellite Exclusions**: In accordance with the system specification, **Sentinel-2B** and **Sentinel-2C** are excluded from this Toolbox downloader workflow. Any legacy configuration attempting to query 2B or 2C is safely intercepted with a user notice and rejected. Other local imagery can be used where the relevant SDB tool supports the required bands and physical surface reflectance.
 
 ---
 
@@ -55,8 +58,6 @@ Bathymetrix-AI
 │   └── provider.py                       # Algorithm registration
 ├── docs/
 │   └── Sentinel2_Downloader_Technical_Documentation.md
-└── tests/
-    └── test_sentinel2_stac.py            # Comprehensive QA test suite (19 unit/synthetic tests)
 ```
 
 ---
@@ -172,7 +173,7 @@ Read directly as unscaled 16-bit integer bitmasks (`uint16`):
   - Bits 10–11: Cloud Shadow Confidence
   - Bits 12–13: Snow/Ice Confidence
   - Bits 14–15: Cirrus Confidence
-  - **Water Preservation**: Water pixels (Bit 7 = 1) are strictly recognized as valid aquatic targets and are **never** rejected as invalid.
+  - **Water Preservation**: Water pixels (Bit 7 = 1) are strictly recognized as valid aquatic targets and are not rejected merely because they are water; other quality flags still apply.
 - **`QA_RADSAT`**: Detects optical radiometric saturation across individual bands (bits 0–6).
 - **`SR_QA_AEROSOL`**: Decodes aerosol retrieval quality flags.
 
@@ -238,7 +239,7 @@ When **Water-Only Output** is checked, all terrestrial and cloud pixels are assi
 
 ---
 
-## 9. Output Settings: Directory-Only Management (Requirement 16)
+## 9. Output Settings: Directory-Only Management
 
 The output interface is streamlined to eliminate redundant file-path pickers:
 
@@ -247,9 +248,9 @@ The output interface is streamlined to eliminate redundant file-path pickers:
    - The former `Primary Reflectance GeoTIFF (Optional explicit file path)` parameter is completely removed from the UI.
 2. **Automated Filename Generation**:
    Output GeoTIFFs, masks, and metadata files are automatically generated using standardized naming patterns:
-   - **Sentinel-2A Single Scene**: `S2A_{YYYYMMDD}_{SCENE_ID}_{MODE}.tif`
-   - **Landsat-8 Single Scene**: `L8_{YYYYMMDD}_{SCENE_ID}_{MODE}.tif`
-   - **Landsat-9 Single Scene**: `L9_{YYYYMMDD}_{SCENE_ID}_{MODE}.tif`
+   - **Sentinel-2A Single Scene**: `{SCENE_BASE}_{MODE}.tif`
+   - **Landsat-8 Single Scene**: `{SCENE_BASE}_{MODE}.tif`
+   - **Landsat-9 Single Scene**: `{SCENE_BASE}_{MODE}.tif`
    - **Sentinel-2A Composite**: `S2A_Composite_{START}_{END}_{MODE}.tif`
    - **Landsat-8 Composite**: `L8_Composite_{START}_{END}_{MODE}.tif`
    - **Landsat-9 Composite**: `L9_Composite_{START}_{END}_{MODE}.tif`
@@ -270,9 +271,9 @@ The output interface is streamlined to eliminate redundant file-path pickers:
 
 ---
 
-## 11. Credential-Free Public HTTPS Data Access (Requirement 11)
+## 11. Credential-Free Public HTTPS Data Access
 
-In strict accordance with Requirement 11 (*"Prefer STAC HTTPS assets that can be accessed without credentials. Use ROI-based COG window reads where supported. Do not require AWS credentials by default"*):
+The downloader prefers public HTTPS assets and uses ROI-based COG window reads where supported:
 
 - **Sentinel-2A Data Access**: COG assets reside on AWS Open Data (`https://sentinel-c1-l2a.s3.amazonaws.com/...`) and are freely readable via HTTPS without credentials using GDAL range requests (`/vsicurl/`).
 - **Landsat-8 & Landsat-9 Data Access**:
@@ -284,32 +285,9 @@ In strict accordance with Requirement 11 (*"Prefer STAC HTTPS assets that can be
 
 ---
 
-## 12. Quality Assurance & Regression Testing
+## 12. Quality checks before use
 
-The original technical documentation records 20 unit and synthetic integration tests in `tests/test_sentinel2_stac.py`. The table below preserves those reported results; that test file is not included in the v8.2 distribution, so these are not fresh release-test results:
-
-| Test ID | Category | Description | Status |
-|:---|:---|:---|:---:|
-| `test_processing_baseline_parsing` | Sentinel-2A | Baseline string parsing into numeric values | **PASSED** |
-| `test_reflectance_transform_resolution_s2a` | Sentinel-2A | Scale and offset resolution for baselines $\ge 04.00$ vs $< 04.00$ | **PASSED** |
-| `test_s2a_nodata_preservation_prevent_negative_zero` | Sentinel-2A | Strict $\text{DN}=0$ NoData ($-9999.0$) preservation | **PASSED** |
-| `test_strict_exclusion_of_sentinel_2b_and_2c` | Security/Exclusion | Strict rejection of Sentinel-2B and 2C from query, single scene, and composite | **PASSED** |
-| `test_landsat_surface_reflectance_scaling_formula` | Landsat Scaling | $\text{DN} \times 0.0000275 - 0.2$, Fill=0 masked, Float32 | **PASSED** |
-| `test_landsat_prevent_double_scaling` | Landsat Scaling | Double-scaling detection and prevention on Float32 inputs | **PASSED** |
-| `test_landsat_formula_not_applied_to_sentinel2a` | Sensor Separation | Strict isolation of Landsat scaling from Sentinel-2A | **PASSED** |
-| `test_landsat_band_mappings` | Landsat Bands | 7 optical bands and descriptions verified | **PASSED** |
-| `test_landsat_asset_key_resolution` | Landsat STAC | Resolution of Earth Search STAC asset keys and aliases | **PASSED** |
-| `test_landsat_public_https_url_resolution` | Data Access | Translation of `s3://` Requester-Pays to public HTTPS COG URLs | **PASSED** |
-| `test_landsat_qa_pixel_decoding` | Landsat QA | 16-bit `QA_PIXEL` bitmask decoding and water pixel preservation | **PASSED** |
-| `test_landsat_qa_radsat_decoding` | Landsat QA | `QA_RADSAT` optical band saturation detection | **PASSED** |
-| `test_landsat_water_masking` | Water Masking | NDWI and Smart Hybrid masking using Landsat Green, NIR, and SWIR1 | **PASSED** |
-| `test_landsat_geotiff_export_and_band_descriptions` | GeoTIFF Export | Float32 multi-band GeoTIFF export with band descriptions | **PASSED** |
-| `test_temporal_composite_landsat8_and_landsat9_combined` | Compositing | Rejection of mixed Sentinel-2A + Landsat stacks | **PASSED** |
-| `test_process_single_scene_sentinel_2a_synthetic` | Synthetic E2E | Sentinel-2A Single Scene full pipeline execution | **PASSED** |
-| `test_process_single_scene_landsat_8_synthetic` | Synthetic E2E | Landsat-8 Single Scene full pipeline execution | **PASSED** |
-| `test_process_single_scene_landsat_9_synthetic` | Synthetic E2E | Landsat-9 Single Scene full pipeline execution | **PASSED** |
-| `test_process_temporal_median_composite_landsat_8_and_9_combined_synthetic` | Synthetic E2E | Joint Landsat-8 + Landsat-9 temporal median composite execution | **PASSED** |
-| `test_directory_only_destination_workflow` | Output Settings | Verification of Requirement 16 Directory-Only destination | **PASSED** |
+Inspect the downloaded image in QGIS. Check the sensor, processing baseline, band order, CRS, pixel size, NoData, valid observation count and water mask. Compare the processing metadata against the source scene list. If a download or composite fails, consult the process log and dependency report. See [Compatibility](Compatibility.md) for the verification status of this distribution.
 
 ---
 
@@ -336,3 +314,8 @@ Use actual acquisition years in Copernicus attribution rather than the fixed exa
 - GDAL utilities: https://gdal.org/en/stable/api/python/utilities.html ; NumPy nanmedian: https://numpy.org/doc/stable/reference/generated/numpy.nanmedian.html
 
 The hybrid coastal water decision is an implementation heuristic, not a separately validated published classifier. Citation of NDWI/MNDWI/Otsu does not establish local classification accuracy. No bathymetric validation or new scientific result is claimed by this documentation update.
+
+[Studio guide](Studio_Guide.md) · [Key References](Key_References.md) · [How to Cite](How_to_Cite.md)
+
+
+**Filename detail (v9.0):** The scene base is the scene ID if it already starts with the selected prefix or S2A/S2B/LC08/LC09; otherwise it is prefix, acquisition date and scene ID. Metadata is written using its separate prefix/date/scene-ID naming rule. The composite date range is derived from the selected scenes, not necessarily the search window. Reflectance is dimensionless; the actual band count depends on selection and availability.

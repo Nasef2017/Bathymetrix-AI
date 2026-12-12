@@ -306,3 +306,10 @@ class ICESat2DatumAlignment(QgsProcessingAlgorithm):
         feedback.pushInfo(f"✓ ICESat-2 Datum Alignment completed in {time.time() - t0:.1f}s")
         feedback.setProgress(100)
         return {"OUTPUT_FOLDER": out_dir, "ATL24_ALIGNED_SHP": aligned_shp, "DEPTHBAND_CSV": csv_db, "PROFILE_PNG": fig_prof}
+
+    def createCustomParametersWidget(self, parent=None):
+        try:
+            from ..execution_dialog import create_controllable_dialog
+        except (ImportError, ValueError):
+            from qgis_interface.execution_dialog import create_controllable_dialog
+        return create_controllable_dialog(self, parent)

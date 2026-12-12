@@ -8,44 +8,60 @@ Sentinel-2B and Sentinel-2C are strictly excluded.
 
 import importlib
 
+_MODULE_EXPORTS = {
+    ".stac_client": (
+        "STACClient",
+        "STACSearchError",
+        "BAND_ASSET_MAP",
+        "AUX_ASSET_MAP",
+        "ORDERED_BAND_LIST",
+        "LANDSAT_BAND_ASSET_MAP",
+        "LANDSAT_AUX_ASSET_MAP",
+        "LANDSAT_ORDERED_BAND_LIST",
+        "ALLOWED_PLATFORMS",
+        "DISALLOWED_PLATFORMS",
+        "EARTH_SEARCH_ENDPOINT",
+        "S2_COLLECTION_ID",
+        "LANDSAT_COLLECTION_ID",
+        "COLLECTION_ID",
+        "calculate_polygon_coverage",
+        "resolve_asset_for_band",
+        "get_landsat_sas_token",
+        "resolve_landsat_public_https_url",
+    ),
+    ".reflectance": (
+        "normalize_surface_reflectance",
+        "normalize_landsat_surface_reflectance",
+        "normalize_sensor_reflectance",
+        "resolve_reflectance_transform",
+        "parse_processing_baseline",
+    ),
+    ".water_mask": (
+        "create_water_mask",
+        "decode_landsat_qa_pixel",
+        "decode_landsat_qa_radsat",
+        "decode_landsat_qa_aerosol",
+        "compute_spectral_index",
+        "compute_otsu_threshold",
+    ),
+    ".grid": (
+        "build_target_grid",
+        "read_raster_into_grid",
+        "get_utm_epsg",
+    ),
+    ".processor": (
+        "process_single_scene",
+        "process_temporal_median_composite",
+        "save_multiband_geotiff",
+        "save_singleband_raster",
+        "ProcessorError",
+    ),
+}
+
 _EXPORT_MODULES = {
-    "STACClient": ".stac_client",
-    "STACSearchError": ".stac_client",
-    "BAND_ASSET_MAP": ".stac_client",
-    "AUX_ASSET_MAP": ".stac_client",
-    "ORDERED_BAND_LIST": ".stac_client",
-    "LANDSAT_BAND_ASSET_MAP": ".stac_client",
-    "LANDSAT_AUX_ASSET_MAP": ".stac_client",
-    "LANDSAT_ORDERED_BAND_LIST": ".stac_client",
-    "ALLOWED_PLATFORMS": ".stac_client",
-    "DISALLOWED_PLATFORMS": ".stac_client",
-    "EARTH_SEARCH_ENDPOINT": ".stac_client",
-    "S2_COLLECTION_ID": ".stac_client",
-    "LANDSAT_COLLECTION_ID": ".stac_client",
-    "COLLECTION_ID": ".stac_client",
-    "calculate_polygon_coverage": ".stac_client",
-    "resolve_asset_for_band": ".stac_client",
-    "get_landsat_sas_token": ".stac_client",
-    "resolve_landsat_public_https_url": ".stac_client",
-    "normalize_surface_reflectance": ".reflectance",
-    "normalize_landsat_surface_reflectance": ".reflectance",
-    "normalize_sensor_reflectance": ".reflectance",
-    "resolve_reflectance_transform": ".reflectance",
-    "parse_processing_baseline": ".reflectance",
-    "create_water_mask": ".water_mask",
-    "decode_landsat_qa_pixel": ".water_mask",
-    "decode_landsat_qa_radsat": ".water_mask",
-    "decode_landsat_qa_aerosol": ".water_mask",
-    "compute_spectral_index": ".water_mask",
-    "compute_otsu_threshold": ".water_mask",
-    "build_target_grid": ".grid",
-    "read_raster_into_grid": ".grid",
-    "get_utm_epsg": ".grid",
-    "process_single_scene": ".processor",
-    "process_temporal_median_composite": ".processor",
-    "save_multiband_geotiff": ".processor",
-    "save_singleband_raster": ".processor",
-    "ProcessorError": ".processor",
+    symbol: module_path
+    for module_path, symbols in _MODULE_EXPORTS.items()
+    for symbol in symbols
 }
 
 __all__ = [

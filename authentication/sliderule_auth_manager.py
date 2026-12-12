@@ -41,11 +41,26 @@ except ImportError:
 from .secure_token_storage import SecureTokenStorage
 
 
-SLIDERULE_AUTH_BASE = "https://login.slideruleearth.io"
+SLIDERULE_AUTH_HOST = "login.slideruleearth.io"
+SLIDERULE_AUTH_PORT = 443
+SLIDERULE_AUTH_BASE = f"https://{SLIDERULE_AUTH_HOST}"
 DEVICE_INIT_URL = f"{SLIDERULE_AUTH_BASE}/auth/github/device"
 DEVICE_POLL_URL = f"{SLIDERULE_AUTH_BASE}/auth/github/device/poll"
 PAT_AUTH_URL = f"{SLIDERULE_AUTH_BASE}/auth/github/pat"
 TOKEN_REFRESH_URL = f"{SLIDERULE_AUTH_BASE}/auth/refresh/"
+
+APPROVED_SLIDERULE_AUTH_PATHS = frozenset(
+    {
+        "/auth/github/device",
+        "/auth/github/device/poll",
+        "/auth/github/pat",
+        "/auth/refresh/",
+    }
+)
+APPROVED_SLIDERULE_AUTH_URLS = frozenset(f"{SLIDERULE_AUTH_BASE}{p}" for p in APPROVED_SLIDERULE_AUTH_PATHS)
+
+GITHUB_VERIFICATION_HOST = "github.com"
+APPROVED_GITHUB_VERIFICATION_PATHS = frozenset({"/login/device", "/login/device/"})
 
 EXPIRY_SAFETY_MARGIN_SECONDS = 30
 REQUEST_TIMEOUT_MS = 20000
@@ -79,12 +94,20 @@ class SlideRuleAuthError(RuntimeError):
 class SlideRuleSessionData:
     """Represents a validated SlideRule JWT session (distinct from GitHub PAT or device code)."""
 
-    access_token: str
+    access_token: str = field(repr=False)
     expires_at: float
     metadata: Dict[str, Any] = field(default_factory=dict)
     account: str = ""
     auth_method: str = AuthMethod.DEVICE_FLOW
     issued_at: float = field(default_factory=time.time)
+
+    def __repr__(self) -> str:
+        return (
+            f"SlideRuleSessionData(account={self.account!r}, "
+            f"auth_method={self.auth_method!r}, "
+            f"expires_at={self.expires_at!r}, "
+            f"access_token='[REDACTED]')"
+        )
 
     def is_expired(self, now: Optional[float] = None) -> bool:
         current = time.time() if now is None else now
@@ -213,7 +236,7 @@ def _parse_session_response(result: Dict[str, Any], auth_method: str) -> SlideRu
 
 
 def sanitize_auth_text(text: Any) -> str:
-    """Redact Bearer tokens, JWTs, GitHub PATs, passwords, and Authorization headers."""
+    """Redact Bearer tokens, JWTs, GitHub PATs, device codes, URL credentials, passwords, and Authorization headers."""
     raw = "" if text is None else str(text)
     if not raw:
         return ""
@@ -221,8 +244,9 @@ def sanitize_auth_text(text: Any) -> str:
     sanitized = re.sub(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]{8,}", r"\1[REDACTED]", sanitized)
     sanitized = re.sub(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}", "[REDACTED_JWT]", sanitized)
     sanitized = re.sub(r"\b(?:gh[pousr]_[A-Za-z0-9_]{10,}|github_pat_[A-Za-z0-9_]{10,})\b", "[REDACTED_TOKEN]", sanitized)
+    sanitized = re.sub(r"(https?://)([^:@/\s]+):([^@/\s]+)@", r"\1[REDACTED]:[REDACTED]@", sanitized)
     sanitized = re.sub(
-        r"(?i)(['\"]?(?:pat|access_token|refresh_token|password|authorization)['\"]?\s*[:=]\s*['\"]?)([^'\"\s,}&]+)",
+        r"(?i)(['\"]?(?:pat|access_token|refresh_token|device_code|password|authorization)['\"]?\s*[:=]\s*['\"]?)([^'\"\s,}&]+)",
         r"\1[REDACTED]",
         sanitized,
     )
@@ -235,27 +259,164 @@ def _log_sanitized(message: str, is_error: bool = False) -> None:
         QgsMessageLog.logMessage(sanitize_auth_text(message), "Bathymetrix-AI", level)
 
 
-def _get_json_sync(url: str, headers: Optional[Dict[str, str]] = None, timeout: int = 20) -> tuple:
-    """HTTPS-only synchronous GET helper for token refresh (TLS always verified)."""
-    if not url.lower().startswith("https://"):
+def _validate_https_url_core(url: str, *, error_code: str = "invalid_url") -> tuple:
+    """Parse and validate common structural/TLS safety invariants for HTTPS URLs."""
+    if not isinstance(url, str) or not url:
+        raise SlideRuleAuthError("Authentication URL must be a non-empty string.", code=error_code)
+    if url != url.strip() or any(ord(c) < 0x20 or ord(c) == 0x7F or c.isspace() for c in url):
+        raise SlideRuleAuthError(
+            "Authentication URL contains invalid whitespace or control characters.",
+            code=error_code,
+        )
+    if "\\" in url:
+        raise SlideRuleAuthError("Authentication URL contains invalid backslash characters.", code=error_code)
+
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        port = parsed.port
+    except ValueError:
+        raise SlideRuleAuthError("Malformed authentication URL.", code=error_code) from None
+
+    scheme = (parsed.scheme or "").lower()
+    if scheme != "https":
         raise SlideRuleAuthError("Only HTTPS authentication endpoints are permitted.", code="insecure_url")
 
-    req_headers = {
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
+        raise SlideRuleAuthError("Authentication URLs must not contain embedded credentials.", code=error_code)
+
+    if parsed.fragment or "#" in url:
+        raise SlideRuleAuthError("Authentication URLs must not contain URL fragments.", code=error_code)
+
+    netloc = parsed.netloc
+    if not netloc or "[" in netloc or "]" in netloc:
+        raise SlideRuleAuthError("Malformed or unsupported authentication hostname.", code=error_code)
+
+    if ":" in netloc:
+        host_part, port_part = netloc.split(":", 1)
+        if not port_part.isdigit():
+            raise SlideRuleAuthError("Malformed port in authentication URL.", code=error_code)
+    else:
+        host_part = netloc
+
+    if port is not None and port != SLIDERULE_AUTH_PORT:
+        raise SlideRuleAuthError("Authentication URL specifies an unauthorized port.", code=error_code)
+
+    return parsed, host_part.lower()
+
+
+def validate_sliderule_auth_url(url: str) -> str:
+    """
+    Strictly validate SlideRule authentication API URLs before constructing or sending requests.
+    Enforces HTTPS, exact hostname 'login.slideruleearth.io', port 443 (implicit or explicit),
+    no embedded credentials, no fragments/queries, and an exact approved API endpoint path.
+    """
+    parsed, host_lower = _validate_https_url_core(url, error_code="invalid_url")
+    if host_lower != SLIDERULE_AUTH_HOST or parsed.hostname != SLIDERULE_AUTH_HOST:
+        raise SlideRuleAuthError(
+            "Authentication requests are restricted to login.slideruleearth.io.",
+            code="invalid_url",
+        )
+    if parsed.query or "?" in url:
+        raise SlideRuleAuthError("SlideRule authentication endpoints do not accept query strings.", code="invalid_url")
+    if parsed.path not in APPROVED_SLIDERULE_AUTH_PATHS:
+        raise SlideRuleAuthError("Unapproved SlideRule authentication endpoint path.", code="invalid_url")
+    return f"https://{SLIDERULE_AUTH_HOST}{parsed.path}"
+
+
+def validate_github_verification_url(url: str) -> str:
+    """
+    Validate browser-facing GitHub Device Flow verification URLs against documented
+    GitHub device verification destinations (https://github.com/login/device).
+    """
+    parsed, host_lower = _validate_https_url_core(url, error_code="invalid_verification_uri")
+    if host_lower != GITHUB_VERIFICATION_HOST or parsed.hostname != GITHUB_VERIFICATION_HOST:
+        raise SlideRuleAuthError(
+            "GitHub verification URL must target github.com.",
+            code="invalid_verification_uri",
+        )
+    if parsed.path not in APPROVED_GITHUB_VERIFICATION_PATHS:
+        raise SlideRuleAuthError(
+            "GitHub verification URL path is not an approved device verification endpoint.",
+            code="invalid_verification_uri",
+        )
+    query_suffix = f"?{parsed.query}" if parsed.query else ""
+    return f"https://{GITHUB_VERIFICATION_HOST}{parsed.path}{query_suffix}"
+
+
+class _RejectingRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Reject all HTTP redirects on credential-bearing SlideRule authentication requests."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if fp is not None:
+            try:
+                fp.close()
+            except Exception:
+                pass
+        raise SlideRuleAuthError(
+            f"HTTP redirects are not permitted for SlideRule authentication requests (HTTP {code}).",
+            code="redirect_rejected",
+            http_status=int(code),
+        )
+
+    def http_error_301(self, req, fp, code, msg, headers):
+        return self.redirect_request(req, fp, code, msg, headers, "")
+
+    http_error_302 = http_error_301
+    http_error_303 = http_error_301
+    http_error_307 = http_error_301
+    http_error_308 = http_error_301
+
+
+def _build_secure_https_opener(tls_ctx: ssl.SSLContext) -> urllib.request.OpenerDirector:
+    """
+    Build a restricted OpenerDirector with HTTPSHandler only (no file://, ftp://, data:,
+    or plain http:// protocol handlers) and a redirect-rejecting handler.
+    """
+    opener = urllib.request.OpenerDirector()
+    opener.add_handler(urllib.request.ProxyHandler())
+    opener.add_handler(urllib.request.HTTPSHandler(context=tls_ctx))
+    opener.add_handler(_RejectingRedirectHandler())
+    opener.add_handler(urllib.request.HTTPDefaultErrorHandler())
+    opener.add_handler(urllib.request.HTTPErrorProcessor())
+    opener.add_handler(urllib.request.UnknownHandler())
+    return opener
+
+
+def _request_json_sync(
+    url: str,
+    *,
+    method: str,
+    headers: Optional[Dict[str, str]] = None,
+    payload: Optional[Dict[str, Any]] = None,
+    timeout: int = 20,
+) -> tuple:
+    """Execute a strict HTTPS-only, non-redirecting synchronous JSON request with TLS verification."""
+    validated_url = validate_sliderule_auth_url(url)
+
+    req_headers: Dict[str, str] = {
         "Accept": "application/json",
         "User-Agent": "Bathymetrix-AI-QGIS",
     }
+    body_bytes: Optional[bytes] = None
+    if method == "POST":
+        req_headers["Content-Type"] = "application/json"
+        body_bytes = json.dumps(payload or {}).encode("utf-8")
     if headers:
         req_headers.update(headers)
-    req = urllib.request.Request(url, headers=req_headers, method="GET")
+
+    req = urllib.request.Request(validated_url, data=body_bytes, headers=req_headers, method=method)
     tls_ctx = ssl.create_default_context()
+    opener = _build_secure_https_opener(tls_ctx)
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=tls_ctx) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
             try:
                 data = json.loads(raw) if raw else {}
             except ValueError:
                 data = {}
             return resp.status, data
+    except SlideRuleAuthError:
+        raise
     except urllib.error.HTTPError as http_err:
         raw = ""
         try:
@@ -268,63 +429,35 @@ def _get_json_sync(url: str, headers: Optional[Dict[str, str]] = None, timeout: 
             data = {"error": sanitize_auth_text(raw or http_err.reason)}
         return int(http_err.code), data
     except urllib.error.URLError as url_err:
+        if isinstance(url_err.reason, ssl.SSLError):
+            raise SlideRuleAuthError(
+                f"TLS certificate verification failed for SlideRule authentication service: {sanitize_auth_text(url_err.reason)}",
+                code="ssl_error",
+            ) from None
         raise SlideRuleAuthError(
             f"Could not reach SlideRule authentication service: {sanitize_auth_text(url_err.reason)}",
             code="network_error",
+        ) from None
+    except ssl.SSLError as ssl_err:
+        raise SlideRuleAuthError(
+            f"TLS certificate verification failed for SlideRule authentication service: {sanitize_auth_text(ssl_err)}",
+            code="ssl_error",
         ) from None
     except Exception as exc:
         raise SlideRuleAuthError(
             f"Authentication network request failed: {sanitize_auth_text(exc)}",
             code="network_error",
         ) from None
+
+
+def _get_json_sync(url: str, headers: Optional[Dict[str, str]] = None, timeout: int = 20) -> tuple:
+    """HTTPS-only synchronous GET helper for token refresh (TLS always verified)."""
+    return _request_json_sync(url, method="GET", headers=headers, timeout=timeout)
 
 
 def _post_json_sync(url: str, payload: Optional[Dict[str, Any]] = None, timeout: int = 20) -> tuple:
     """HTTPS-only synchronous POST helper for non-interactive/worker contexts (TLS always verified)."""
-    if not url.lower().startswith("https://"):
-        raise SlideRuleAuthError("Only HTTPS authentication endpoints are permitted.", code="insecure_url")
-
-    body_bytes = json.dumps(payload or {}).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=body_bytes,
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": "Bathymetrix-AI-QGIS",
-        },
-        method="POST",
-    )
-    tls_ctx = ssl.create_default_context()
-    try:
-        with urllib.request.urlopen(req, timeout=timeout, context=tls_ctx) as resp:
-            raw = resp.read().decode("utf-8", errors="replace")
-            try:
-                data = json.loads(raw) if raw else {}
-            except ValueError:
-                data = {}
-            return resp.status, data
-    except urllib.error.HTTPError as http_err:
-        raw = ""
-        try:
-            raw = http_err.read().decode("utf-8", errors="replace")
-        except Exception:
-            pass
-        try:
-            data = json.loads(raw) if raw else {}
-        except ValueError:
-            data = {"error": sanitize_auth_text(raw or http_err.reason)}
-        return int(http_err.code), data
-    except urllib.error.URLError as url_err:
-        raise SlideRuleAuthError(
-            f"Could not reach SlideRule authentication service: {sanitize_auth_text(url_err.reason)}",
-            code="network_error",
-        ) from None
-    except Exception as exc:
-        raise SlideRuleAuthError(
-            f"Authentication network request failed: {sanitize_auth_text(exc)}",
-            code="network_error",
-        ) from None
+    return _request_json_sync(url, method="POST", payload=payload, timeout=timeout)
 
 
 class SlideRuleAuthManager(QObject):
@@ -552,23 +685,49 @@ class SlideRuleAuthManager(QObject):
     # ------------------------------------------------------------------
     # Qt Asynchronous Networking (QgsNetworkAccessManager)
     # ------------------------------------------------------------------
+    @staticmethod
+    def _configure_secure_qt_request(req: Any) -> None:
+        """Disable automatic HTTP redirects on QNetworkRequest across Qt5 and Qt6."""
+        try:
+            req.setAttribute(
+                QNetworkRequest.Attribute.RedirectPolicyAttribute,
+                QNetworkRequest.RedirectPolicy.ManualRedirectPolicy,
+            )
+            return
+        except AttributeError:
+            pass
+        try:
+            req.setAttribute(
+                QNetworkRequest.RedirectPolicyAttribute,
+                QNetworkRequest.ManualRedirectPolicy,
+            )
+            return
+        except AttributeError:
+            pass
+        try:
+            req.setAttribute(QNetworkRequest.FollowRedirectsAttribute, False)
+        except AttributeError:
+            pass
+
     def _post_json_async(
         self,
         url: str,
         payload: Optional[Dict[str, Any]],
         callback: Callable[[int, Dict[str, Any], Dict[str, str], str], None],
     ) -> None:
+        try:
+            validated_url = validate_sliderule_auth_url(url)
+        except SlideRuleAuthError as exc:
+            callback(0, {}, {}, sanitize_auth_text(exc))
+            return
+
         if QgsNetworkAccessManager is None or QNetworkRequest is None:
             # Headless unit-test fallback
             try:
-                status, data = _post_json_sync(url, payload)
+                status, data = _post_json_sync(validated_url, payload)
                 callback(status, data, {}, "")
             except SlideRuleAuthError as exc:
-                callback(0, {}, {}, str(exc))
-            return
-
-        if not url.lower().startswith("https://"):
-            callback(0, {}, {}, "Only HTTPS endpoints are permitted.")
+                callback(0, {}, {}, sanitize_auth_text(exc))
             return
 
         if self._active_reply is not None:
@@ -579,7 +738,8 @@ class SlideRuleAuthManager(QObject):
                 pass
             self._active_reply = None
 
-        req = QNetworkRequest(QUrl(url))
+        req = QNetworkRequest(QUrl(validated_url))
+        self._configure_secure_qt_request(req)
         try:
             req.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/json")
         except AttributeError:
@@ -629,6 +789,18 @@ class SlideRuleAuthManager(QObject):
                 http_code = reply.attribute(QNetworkRequest.HttpStatusCodeAttribute)
             status_code = int(http_code) if http_code is not None else 0
 
+            try:
+                redir_attr = QNetworkRequest.Attribute.RedirectionTargetAttribute
+            except AttributeError:
+                redir_attr = getattr(QNetworkRequest, "RedirectionTargetAttribute", None)
+            redir_target = reply.attribute(redir_attr) if redir_attr is not None else None
+            has_redirect_target = False
+            if redir_target is not None:
+                if hasattr(redir_target, "isValid") and hasattr(redir_target, "isEmpty"):
+                    has_redirect_target = bool(redir_target.isValid() and not redir_target.isEmpty())
+                elif isinstance(redir_target, str):
+                    has_redirect_target = bool(redir_target.strip())
+
             headers_map = {}
             for hdr_name in reply.rawHeaderList():
                 try:
@@ -644,17 +816,40 @@ class SlideRuleAuthManager(QObject):
             except AttributeError:
                 no_err = QNetworkReply.NoError
             if reply.error() != no_err and status_code == 0:
-                net_err_str = reply.errorString() or "Network connection error."
+                net_err_str = sanitize_auth_text(reply.errorString() or "Network connection error.")
 
-            raw_bytes = bytes(reply.readAll())
-            data: Dict[str, Any] = {}
-            if raw_bytes:
-                try:
-                    parsed = json.loads(raw_bytes.decode("utf-8", errors="replace"))
-                    if isinstance(parsed, dict):
-                        data = parsed
-                except ValueError:
+            if status_code in (301, 302, 303, 307, 308) or has_redirect_target:
+                net_err_str = "HTTP redirects are not permitted for SlideRule authentication requests."
+                status_code = 0
+                data = {}
+                headers_map = {}
+            else:
+                if hasattr(reply, "url"):
+                    try:
+                        reply_url_obj = reply.url()
+                        reply_url_str = (
+                            reply_url_obj.toString()
+                            if hasattr(reply_url_obj, "toString")
+                            else str(reply_url_obj)
+                        )
+                        if isinstance(reply_url_str, str) and reply_url_str.startswith(("http", "file", "ftp", "data")):
+                            validate_sliderule_auth_url(reply_url_str)
+                    except SlideRuleAuthError:
+                        net_err_str = "SlideRule authentication response resolved to an unauthorized endpoint."
+                        status_code = 0
+                        data = {}
+                        headers_map = {}
+
+                if not net_err_str:
+                    raw_bytes = bytes(reply.readAll())
                     data = {}
+                    if raw_bytes:
+                        try:
+                            parsed = json.loads(raw_bytes.decode("utf-8", errors="replace"))
+                            if isinstance(parsed, dict):
+                                data = parsed
+                        except ValueError:
+                            data = {}
         finally:
             try:
                 reply.deleteLater()
@@ -716,8 +911,17 @@ class SlideRuleAuthManager(QObject):
             self._fail_flow("malformed_response", "SlideRule returned invalid timer parameters.")
             return
 
-        if not verification_uri_complete:
-            verification_uri_complete = f"{verification_uri}?user_code={urllib.parse.quote(user_code)}"
+        try:
+            safe_verification_uri = validate_github_verification_url(verification_uri)
+            if verification_uri_complete:
+                safe_verification_uri_complete = validate_github_verification_url(str(verification_uri_complete).strip())
+            else:
+                safe_verification_uri_complete = validate_github_verification_url(
+                    f"{safe_verification_uri}?user_code={urllib.parse.quote(user_code)}"
+                )
+        except SlideRuleAuthError as exc:
+            self._fail_flow(exc.code, str(exc))
+            return
 
         self._device_code = device_code
         self._poll_interval_sec = interval_sec
@@ -725,8 +929,8 @@ class SlideRuleAuthManager(QObject):
 
         info = {
             "user_code": user_code,
-            "verification_uri": verification_uri,
-            "verification_uri_complete": str(verification_uri_complete),
+            "verification_uri": safe_verification_uri,
+            "verification_uri_complete": safe_verification_uri_complete,
             "expires_in": expires_sec,
             "interval": interval_sec,
         }

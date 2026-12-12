@@ -2,6 +2,11 @@ import datetime
 import os
 
 try:
+    from Bathymetrix_AI.core.execution_control import check_execution_checkpoint
+except (ImportError, ValueError):
+    from core.execution_control import check_execution_checkpoint
+
+try:
     import processing
 except ImportError:
     processing = None
@@ -1962,37 +1967,38 @@ def run_master_pipeline(algorithm, parameters, context, feedback):
     )
 
     if enable_preproc:
+        check_execution_checkpoint(feedback, "MasterFlow · Phase 01 Pre-processing")
         append_log("  [Phase 01] Pre-processing", log_path, feedback)
         append_log("      → Running extraction and masking...", log_path, feedback)
         p1 = processing.run(
             "sdb_tools:sdb_phase1_preprocessing",
             {
                 "INPUT_RASTER": input_raster,
-                "COASTAL_BAND": parameters[algorithm.COASTAL_BAND],
-                "BLUE_BAND": parameters[algorithm.BLUE_BAND],
-                "GREEN_BAND": parameters[algorithm.GREEN_BAND],
-                "RED_BAND": parameters[algorithm.RED_BAND],
-                "NIR_BAND": parameters[algorithm.NIR_BAND],
-                "SWIR_BAND": parameters[algorithm.SWIR_BAND],
-                "APPLY_SUNGLINT": parameters[algorithm.APPLY_SUNGLINT],
-                "SUNGLINT_PERCENTILE": parameters[algorithm.SUNGLINT_PERCENTILE],
+                "COASTAL_BAND": algorithm.parameterAsInt(parameters, algorithm.COASTAL_BAND, context),
+                "BLUE_BAND": algorithm.parameterAsInt(parameters, algorithm.BLUE_BAND, context),
+                "GREEN_BAND": algorithm.parameterAsInt(parameters, algorithm.GREEN_BAND, context),
+                "RED_BAND": algorithm.parameterAsInt(parameters, algorithm.RED_BAND, context),
+                "NIR_BAND": algorithm.parameterAsInt(parameters, algorithm.NIR_BAND, context),
+                "SWIR_BAND": algorithm.parameterAsInt(parameters, algorithm.SWIR_BAND, context),
+                "APPLY_SUNGLINT": algorithm.parameterAsBool(parameters, algorithm.APPLY_SUNGLINT, context),
+                "SUNGLINT_PERCENTILE": algorithm.parameterAsDouble(parameters, algorithm.SUNGLINT_PERCENTILE, context),
                 "INPUT_WATER_POLY": final_water_mask,
                 "ENABLE_MASKING": enable_masking,
-                "MASKING_METHOD": parameters[algorithm.MASKING_METHOD],
-                "MANUAL_THRESHOLD": parameters[algorithm.MANUAL_THRESHOLD],
-                "OTSU_ADJUSTMENT": parameters[algorithm.OTSU_ADJUSTMENT],
-                "MASK_KERNEL_SIZE": parameters[algorithm.MASK_KERNEL_SIZE],
-                "FEATURE_SELECTION": parameters[algorithm.FEATURE_SELECTION],
-                "ENABLE_BAND_CALC": parameters.get(getattr(algorithm, "ENABLE_BAND_CALC", "ENABLE_BAND_CALC"), True),
-                "BAND_MATH_FORMULA": parameters.get(getattr(algorithm, "BAND_MATH_FORMULA", "BAND_MATH_FORMULA"), ""),
-                "APPLY_DEEPWATER": parameters[algorithm.APPLY_DEEPWATER],
-                "DEEPWATER_METHOD": parameters[algorithm.DEEPWATER_METHOD],
-                "DEEPWATER_ROI": parameters.get(algorithm.DEEPWATER_ROI, None),
-                "NIR_PERCENTILE_OSW": parameters[algorithm.NIR_PERCENTILE_OSW],
-                "OSW_MEDIAN_SIZE": parameters[algorithm.OSW_MEDIAN_SIZE],
-                "FILL_INTERNAL_HOLES": parameters.get(algorithm.FILL_INTERNAL_HOLES, True),
-                "EXTRACT_POLYGON": parameters.get(algorithm.EXTRACT_POLYGON, True),
-                "NUM_THREADS": parameters[algorithm.NUM_THREADS],
+                "MASKING_METHOD": algorithm.parameterAsEnum(parameters, algorithm.MASKING_METHOD, context),
+                "MANUAL_THRESHOLD": algorithm.parameterAsDouble(parameters, algorithm.MANUAL_THRESHOLD, context),
+                "OTSU_ADJUSTMENT": algorithm.parameterAsDouble(parameters, algorithm.OTSU_ADJUSTMENT, context),
+                "MASK_KERNEL_SIZE": algorithm.parameterAsInt(parameters, algorithm.MASK_KERNEL_SIZE, context),
+                "FEATURE_SELECTION": algorithm.parameterAsEnums(parameters, algorithm.FEATURE_SELECTION, context),
+                "ENABLE_BAND_CALC": algorithm.parameterAsBool(parameters, getattr(algorithm, "ENABLE_BAND_CALC", "ENABLE_BAND_CALC"), context),
+                "BAND_MATH_FORMULA": algorithm.parameterAsString(parameters, getattr(algorithm, "BAND_MATH_FORMULA", "BAND_MATH_FORMULA"), context),
+                "APPLY_DEEPWATER": algorithm.parameterAsBool(parameters, algorithm.APPLY_DEEPWATER, context),
+                "DEEPWATER_METHOD": algorithm.parameterAsEnum(parameters, algorithm.DEEPWATER_METHOD, context),
+                "DEEPWATER_ROI": algorithm.parameterAsVectorLayer(parameters, algorithm.DEEPWATER_ROI, context),
+                "NIR_PERCENTILE_OSW": algorithm.parameterAsDouble(parameters, algorithm.NIR_PERCENTILE_OSW, context),
+                "OSW_MEDIAN_SIZE": algorithm.parameterAsInt(parameters, algorithm.OSW_MEDIAN_SIZE, context),
+                "FILL_INTERNAL_HOLES": algorithm.parameterAsBool(parameters, algorithm.FILL_INTERNAL_HOLES, context),
+                "EXTRACT_POLYGON": algorithm.parameterAsBool(parameters, algorithm.EXTRACT_POLYGON, context),
+                "NUM_THREADS": algorithm.parameterAsInt(parameters, algorithm.NUM_THREADS, context),
                 "OUTPUT_FOLDER": p1_dir,
             },
             context=context,
@@ -2012,6 +2018,7 @@ def run_master_pipeline(algorithm, parameters, context, feedback):
     path_clean = final_train
     enable_ransac = algorithm.parameterAsBool(parameters, algorithm.ENABLE_RANSAC, context)
     if enable_ransac:
+        check_execution_checkpoint(feedback, "MasterFlow · Phase 02 Filtering")
         append_log("  [Phase 02] Filtering", log_path, feedback)
         append_log("      → Removing outliers...", log_path, feedback)
         p2 = processing.run(
@@ -2022,21 +2029,22 @@ def run_master_pipeline(algorithm, parameters, context, feedback):
                 "FIELD_DEPTH": field_depth,
                 "BLUE_BAND": parameters.get(getattr(algorithm, "FILTER_NUMERATOR_BAND", "BLUE_BAND"), parameters.get("BLUE_BAND")),
                 "GREEN_BAND": parameters.get(getattr(algorithm, "FILTER_DENOMINATOR_BAND", "GREEN_BAND"), parameters.get("GREEN_BAND")),
-                "FILTER_MODE": parameters[algorithm.FILTER_MODE],
-                "RESIDUAL_THRESHOLD": parameters[algorithm.RANSAC_THRESHOLD],
-                "RANSAC_MAX_TRIALS": parameters[algorithm.RANSAC_MAX_TRIALS],
+                "FILTER_MODE": algorithm.parameterAsEnum(parameters, algorithm.FILTER_MODE, context),
+                "RESIDUAL_THRESHOLD": algorithm.parameterAsDouble(parameters, algorithm.RANSAC_THRESHOLD, context),
+                "RANSAC_MAX_TRIALS": algorithm.parameterAsInt(parameters, algorithm.RANSAC_MAX_TRIALS, context),
                 "OUTPUT_FOLDER": p2_dir,
             },
             context=context,
             feedback=feedback,
             is_child_algorithm=True,
         )
-        path_clean = p2["OUTPUT_CLEAN_VEC"]
+        path_clean = p2.get("OUTPUT_CLEAN_VEC") or final_train
         append_log("  ✓ Phase 02 completed\n", log_path, feedback)
     else:
         append_log("  [Phase 02] Filtering", log_path, feedback)
         append_log("      → Skipped by User.\n", log_path, feedback)
 
+    check_execution_checkpoint(feedback, "MasterFlow · Phase 03 Initial Modeling")
     append_log("════════════════════════════════════════════════════════════", log_path, feedback)
     append_log("Global Phase 03 | Initial Modeling".center(60), log_path, feedback)
     append_log("════════════════════════════════════════════════════════════", log_path, feedback)
@@ -2047,39 +2055,39 @@ def run_master_pipeline(algorithm, parameters, context, feedback):
         "FIELD_WEIGHT": algorithm.parameterAsString(
             parameters, algorithm.FIELD_WEIGHT, context
         ),
-        "SELECTED_ALGOS": parameters[algorithm.SELECTED_ALGOS],
-        "OPTIMIZER_METHOD": parameters[algorithm.OPTIMIZER_METHOD],
-        "COLLISION_HANDLING": parameters[algorithm.COLLISION_HANDLING],
-        "N_ITERATIONS": parameters[algorithm.N_ITERATIONS],
-        "MEDIAN_SIZE": parameters[algorithm.MEDIAN_SIZE],
+        "SELECTED_ALGOS": algorithm.parameterAsEnums(parameters, algorithm.SELECTED_ALGOS, context),
+        "OPTIMIZER_METHOD": algorithm.parameterAsEnum(parameters, algorithm.OPTIMIZER_METHOD, context),
+        "COLLISION_HANDLING": algorithm.parameterAsEnum(parameters, algorithm.COLLISION_HANDLING, context),
+        "N_ITERATIONS": algorithm.parameterAsInt(parameters, algorithm.N_ITERATIONS, context),
+        "MEDIAN_SIZE": algorithm.parameterAsInt(parameters, algorithm.MEDIAN_SIZE, context),
         "FEATURE_CORR_THRESHOLD": p3_thresh,
-        "FEATURE_CORR_METHOD": parameters.get(algorithm.FEATURE_CORR_METHOD, 3),
+        "FEATURE_CORR_METHOD": algorithm.parameterAsEnum(parameters, algorithm.FEATURE_CORR_METHOD, context),
         "OUTPUT_FOLDER": p3_dir,
         "LOG_FILE": log_path,
-        "PARAM_RF": parameters[algorithm.PARAM_RF],
-        "PARAM_GB": parameters[algorithm.PARAM_GB],
-        "PARAM_ET": parameters[algorithm.PARAM_ET],
-        "PARAM_SVR": parameters[algorithm.PARAM_SVR],
-        "PARAM_MLP": parameters[algorithm.PARAM_MLP],
-        "PARAM_RIDGE": parameters.get(algorithm.PARAM_RIDGE, ""),
-        "PARAM_LASSO": parameters.get(algorithm.PARAM_LASSO, ""),
-        "PARAM_ELASTICNET": parameters.get(algorithm.PARAM_ELASTICNET, ""),
-        "PARAM_KNN": parameters.get(algorithm.PARAM_KNN, ""),
-        "PARAM_DT": parameters.get(algorithm.PARAM_DT, ""),
-        "PARAM_HUBER": parameters.get(algorithm.PARAM_HUBER, ""),
-        "PARAM_XGB": parameters.get(algorithm.PARAM_XGB, ""),
-        "PARAM_LGBM": parameters.get(algorithm.PARAM_LGBM, ""),
-        "PARAM_CATBOOST": parameters.get(algorithm.PARAM_CATBOOST, ""),
-        "ENABLE_ENSEMBLE": parameters.get(algorithm.ENABLE_ENSEMBLE, False),
-        "ENSEMBLE_METHOD": parameters.get(algorithm.ENSEMBLE_METHOD, 0),
-        "ENSEMBLE_SIZE": parameters.get(algorithm.ENSEMBLE_SIZE, 3),
-        "SPATIAL_CV": parameters.get(algorithm.SPATIAL_CV_P3, False),
-        "TRAIN_TEST_SPLIT": parameters[algorithm.TRAIN_TEST_SPLIT],
-        "RANDOM_STATE": parameters[algorithm.RANDOM_STATE],
-        "NUM_THREADS": parameters[algorithm.NUM_THREADS],
-        "SCORE_SELECTION_STRATEGY": parameters.get(getattr(algorithm, "SCORE_SELECTION_STRATEGY", "SCORE_SELECTION_STRATEGY"), 0),
-        "SCORE_METRICS": parameters.get(getattr(algorithm, "SCORE_METRICS", "SCORE_METRICS"), [0, 1, 2, 3, 4]),
-        "SCORE_CUSTOM_CONFIG": parameters.get(getattr(algorithm, "SCORE_CUSTOM_CONFIG", "SCORE_CUSTOM_CONFIG"), ""),
+        "PARAM_RF": algorithm.parameterAsString(parameters, algorithm.PARAM_RF, context),
+        "PARAM_GB": algorithm.parameterAsString(parameters, algorithm.PARAM_GB, context),
+        "PARAM_ET": algorithm.parameterAsString(parameters, algorithm.PARAM_ET, context),
+        "PARAM_SVR": algorithm.parameterAsString(parameters, algorithm.PARAM_SVR, context),
+        "PARAM_MLP": algorithm.parameterAsString(parameters, algorithm.PARAM_MLP, context),
+        "PARAM_RIDGE": algorithm.parameterAsString(parameters, algorithm.PARAM_RIDGE, context),
+        "PARAM_LASSO": algorithm.parameterAsString(parameters, algorithm.PARAM_LASSO, context),
+        "PARAM_ELASTICNET": algorithm.parameterAsString(parameters, algorithm.PARAM_ELASTICNET, context),
+        "PARAM_KNN": algorithm.parameterAsString(parameters, algorithm.PARAM_KNN, context),
+        "PARAM_DT": algorithm.parameterAsString(parameters, algorithm.PARAM_DT, context),
+        "PARAM_HUBER": algorithm.parameterAsString(parameters, algorithm.PARAM_HUBER, context),
+        "PARAM_XGB": algorithm.parameterAsString(parameters, algorithm.PARAM_XGB, context),
+        "PARAM_LGBM": algorithm.parameterAsString(parameters, algorithm.PARAM_LGBM, context),
+        "PARAM_CATBOOST": algorithm.parameterAsString(parameters, algorithm.PARAM_CATBOOST, context),
+        "ENABLE_ENSEMBLE": algorithm.parameterAsBool(parameters, algorithm.ENABLE_ENSEMBLE, context),
+        "ENSEMBLE_METHOD": algorithm.parameterAsEnum(parameters, algorithm.ENSEMBLE_METHOD, context),
+        "ENSEMBLE_SIZE": algorithm.parameterAsInt(parameters, algorithm.ENSEMBLE_SIZE, context),
+        "SPATIAL_CV": algorithm.parameterAsBool(parameters, algorithm.SPATIAL_CV_P3, context),
+        "TRAIN_TEST_SPLIT": algorithm.parameterAsDouble(parameters, algorithm.TRAIN_TEST_SPLIT, context),
+        "RANDOM_STATE": algorithm.parameterAsInt(parameters, algorithm.RANDOM_STATE, context),
+        "NUM_THREADS": algorithm.parameterAsInt(parameters, algorithm.NUM_THREADS, context),
+        "SCORE_SELECTION_STRATEGY": algorithm.parameterAsEnum(parameters, getattr(algorithm, "SCORE_SELECTION_STRATEGY", "SCORE_SELECTION_STRATEGY"), context),
+        "SCORE_METRICS": algorithm.parameterAsEnums(parameters, getattr(algorithm, "SCORE_METRICS", "SCORE_METRICS"), context),
+        "SCORE_CUSTOM_CONFIG": algorithm.parameterAsString(parameters, getattr(algorithm, "SCORE_CUSTOM_CONFIG", "SCORE_CUSTOM_CONFIG"), context),
     }
     if p1.get("OUTPUT_MASK"):
         p3_params["INPUT_MASK"] = p1["OUTPUT_MASK"]
@@ -2273,47 +2281,47 @@ def run_master_pipeline(algorithm, parameters, context, feedback):
             p4_method = parameters.get(algorithm.FEATURE_CORR_METHOD, 3)
 
         p4_params = {
-            "INPUT_GLOBAL_RASTER": p3["OUTPUT_DEPTH_MAP"],
+            "INPUT_GLOBAL_RASTER": p3.get("OUTPUT_DEPTH_MAP"),
             "INPUT_ORIGINAL_FEAT": p1["OUTPUT_FEATURES"],
             "INPUT_TRAIN": final_ad,
             "FIELD_TRAIN": field_ad_depth,
-            "STACK_COMPONENTS": parameters.get(algorithm.STACK_COMPONENTS_P4, [0, 1, 2]),
-            "SELECTED_ALGOS": parameters[algorithm.SELECTED_ALGOS],
-            "OPTIMIZER_METHOD": parameters[algorithm.OPTIMIZER_METHOD],
-            "COLLISION_HANDLING": parameters[algorithm.COLLISION_HANDLING],
-            "N_ITERATIONS": parameters[algorithm.N_ITERATIONS],
-            "MEDIAN_SIZE": parameters[algorithm.MEDIAN_SIZE],
+            "STACK_COMPONENTS": algorithm.parameterAsEnums(parameters, algorithm.STACK_COMPONENTS_P4, context),
+            "SELECTED_ALGOS": algorithm.parameterAsEnums(parameters, algorithm.SELECTED_ALGOS, context),
+            "OPTIMIZER_METHOD": algorithm.parameterAsEnum(parameters, algorithm.OPTIMIZER_METHOD, context),
+            "COLLISION_HANDLING": algorithm.parameterAsEnum(parameters, algorithm.COLLISION_HANDLING, context),
+            "N_ITERATIONS": algorithm.parameterAsInt(parameters, algorithm.N_ITERATIONS, context),
+            "MEDIAN_SIZE": algorithm.parameterAsInt(parameters, algorithm.MEDIAN_SIZE, context),
             "FEATURE_CORR_THRESHOLD": p4_thresh,
             "FEATURE_CORR_METHOD": p4_method,
             "OUTPUT_FOLDER": p4_dir,
             "LOG_FILE": log_path,
-            "PARAM_RF": parameters[algorithm.PARAM_RF],
-            "PARAM_GB": parameters[algorithm.PARAM_GB],
-            "PARAM_ET": parameters[algorithm.PARAM_ET],
-            "PARAM_SVR": parameters[algorithm.PARAM_SVR],
-            "PARAM_MLP": parameters[algorithm.PARAM_MLP],
-            "PARAM_RIDGE": parameters.get(algorithm.PARAM_RIDGE, ""),
-            "PARAM_LASSO": parameters.get(algorithm.PARAM_LASSO, ""),
-            "PARAM_ELASTICNET": parameters.get(algorithm.PARAM_ELASTICNET, ""),
-            "PARAM_KNN": parameters.get(algorithm.PARAM_KNN, ""),
-            "PARAM_DT": parameters.get(algorithm.PARAM_DT, ""),
-            "PARAM_HUBER": parameters.get(algorithm.PARAM_HUBER, ""),
-            "PARAM_XGB": parameters.get(algorithm.PARAM_XGB, ""),
-            "PARAM_LGBM": parameters.get(algorithm.PARAM_LGBM, ""),
-            "PARAM_CATBOOST": parameters.get(algorithm.PARAM_CATBOOST, ""),
-            "ENSEMBLE_SIZE": parameters.get(getattr(algorithm, "ENSEMBLE_SIZE", "ENSEMBLE_SIZE"), parameters.get("ENSEMBLE_SIZE", 3)),
-            "RESIDUAL_INTERP_METHOD": parameters.get(algorithm.RESIDUAL_INTERP_METHOD, 0),
-            "KNN_NEIGHBORS": parameters.get(algorithm.KNN_NEIGHBORS, 15),
-            "SPATIAL_CV": parameters.get(algorithm.SPATIAL_CV_P4, False),
-            "ENABLE_DEPTH_VARIANCE_CORR": parameters.get(getattr(algorithm, "ENABLE_DEPTH_VARIANCE_CORR_P4", "ENABLE_DEPTH_VARIANCE_CORR_P4"), parameters.get("ENABLE_DEPTH_VARIANCE_CORR_P4", False)),
-            "ENABLE_SPATIAL_RESIDUAL_CORR": parameters.get(getattr(algorithm, "ENABLE_SPATIAL_RESIDUAL_CORR_P4", "ENABLE_SPATIAL_RESIDUAL_CORR_P4"), parameters.get("ENABLE_SPATIAL_RESIDUAL_CORR_P4", True)),
-            "TRAIN_TEST_SPLIT": parameters[algorithm.TRAIN_TEST_SPLIT],
-            "RANDOM_STATE": parameters[algorithm.RANDOM_STATE],
-            "NUM_THREADS": parameters[algorithm.NUM_THREADS],
-            "OUTPUT_FORMAT": parameters[algorithm.OUTPUT_FORMAT],
-            "SCORE_SELECTION_STRATEGY": parameters.get(getattr(algorithm, "SCORE_SELECTION_STRATEGY", "SCORE_SELECTION_STRATEGY"), 0),
-            "SCORE_METRICS": parameters.get(getattr(algorithm, "SCORE_METRICS", "SCORE_METRICS"), [0, 1, 2, 3, 4]),
-            "SCORE_CUSTOM_CONFIG": parameters.get(getattr(algorithm, "SCORE_CUSTOM_CONFIG", "SCORE_CUSTOM_CONFIG"), ""),
+            "PARAM_RF": algorithm.parameterAsString(parameters, algorithm.PARAM_RF, context),
+            "PARAM_GB": algorithm.parameterAsString(parameters, algorithm.PARAM_GB, context),
+            "PARAM_ET": algorithm.parameterAsString(parameters, algorithm.PARAM_ET, context),
+            "PARAM_SVR": algorithm.parameterAsString(parameters, algorithm.PARAM_SVR, context),
+            "PARAM_MLP": algorithm.parameterAsString(parameters, algorithm.PARAM_MLP, context),
+            "PARAM_RIDGE": algorithm.parameterAsString(parameters, algorithm.PARAM_RIDGE, context),
+            "PARAM_LASSO": algorithm.parameterAsString(parameters, algorithm.PARAM_LASSO, context),
+            "PARAM_ELASTICNET": algorithm.parameterAsString(parameters, algorithm.PARAM_ELASTICNET, context),
+            "PARAM_KNN": algorithm.parameterAsString(parameters, algorithm.PARAM_KNN, context),
+            "PARAM_DT": algorithm.parameterAsString(parameters, algorithm.PARAM_DT, context),
+            "PARAM_HUBER": algorithm.parameterAsString(parameters, algorithm.PARAM_HUBER, context),
+            "PARAM_XGB": algorithm.parameterAsString(parameters, algorithm.PARAM_XGB, context),
+            "PARAM_LGBM": algorithm.parameterAsString(parameters, algorithm.PARAM_LGBM, context),
+            "PARAM_CATBOOST": algorithm.parameterAsString(parameters, algorithm.PARAM_CATBOOST, context),
+            "ENSEMBLE_SIZE": algorithm.parameterAsInt(parameters, getattr(algorithm, "ENSEMBLE_SIZE", "ENSEMBLE_SIZE"), context),
+            "RESIDUAL_INTERP_METHOD": algorithm.parameterAsEnum(parameters, algorithm.RESIDUAL_INTERP_METHOD, context),
+            "KNN_NEIGHBORS": algorithm.parameterAsInt(parameters, algorithm.KNN_NEIGHBORS, context),
+            "SPATIAL_CV": algorithm.parameterAsBool(parameters, algorithm.SPATIAL_CV_P4, context),
+            "ENABLE_DEPTH_VARIANCE_CORR": algorithm.parameterAsBool(parameters, getattr(algorithm, "ENABLE_DEPTH_VARIANCE_CORR_P4", "ENABLE_DEPTH_VARIANCE_CORR_P4"), context),
+            "ENABLE_SPATIAL_RESIDUAL_CORR": algorithm.parameterAsBool(parameters, getattr(algorithm, "ENABLE_SPATIAL_RESIDUAL_CORR_P4", "ENABLE_SPATIAL_RESIDUAL_CORR_P4"), context),
+            "TRAIN_TEST_SPLIT": algorithm.parameterAsDouble(parameters, algorithm.TRAIN_TEST_SPLIT, context),
+            "RANDOM_STATE": algorithm.parameterAsInt(parameters, algorithm.RANDOM_STATE, context),
+            "NUM_THREADS": algorithm.parameterAsInt(parameters, algorithm.NUM_THREADS, context),
+            "OUTPUT_FORMAT": algorithm.parameterAsEnum(parameters, algorithm.OUTPUT_FORMAT, context),
+            "SCORE_SELECTION_STRATEGY": algorithm.parameterAsEnum(parameters, getattr(algorithm, "SCORE_SELECTION_STRATEGY", "SCORE_SELECTION_STRATEGY"), context),
+            "SCORE_METRICS": algorithm.parameterAsEnums(parameters, getattr(algorithm, "SCORE_METRICS", "SCORE_METRICS"), context),
+            "SCORE_CUSTOM_CONFIG": algorithm.parameterAsString(parameters, getattr(algorithm, "SCORE_CUSTOM_CONFIG", "SCORE_CUSTOM_CONFIG"), context),
             "ENABLE_SLOPE_FILTER": apply_slope_filter,
             "SLOPE_THRESHOLD": slope_threshold_val,
             "REMOVE_POSITIVES": remove_positives_flag,
@@ -2322,6 +2330,7 @@ def run_master_pipeline(algorithm, parameters, context, feedback):
         if p1.get("OUTPUT_MASK"):
             p4_params["INPUT_MASK"] = p1["OUTPUT_MASK"]
         
+        check_execution_checkpoint(feedback, "MasterFlow · Phase 04 Adaptive Refinement")
         p4 = processing.run(
             "sdb_tools:sdb_phase4_adaptive",
             p4_params,
@@ -2329,7 +2338,7 @@ def run_master_pipeline(algorithm, parameters, context, feedback):
             feedback=feedback,
             is_child_algorithm=True,
         )
-        path_refined = p4["OUTPUT_FINAL"]
+        path_refined = p4.get("OUTPUT_FINAL")
 
         if "BEST_R2" in p4:
             append_log(f"      → R2: {p4['BEST_R2']:.4f}", log_path, feedback)
@@ -2404,14 +2413,15 @@ def run_master_pipeline(algorithm, parameters, context, feedback):
 
             p4["OUTPUT_UNCERT"] = p4_uncert_clamped
 
+    check_execution_checkpoint(feedback, "MasterFlow · Phase 05 Validation")
     if enable_val and final_test:
         append_log("  [Phase 05] Validation", log_path, feedback)
         append_log("      → Generating Evaluation Metrics...", log_path, feedback)
         processing.run(
             "sdb_tools:sdb_05_reporting",
             {
-                "INPUT_MAP_P3": p3["OUTPUT_DEPTH_MAP"],
-                "INPUT_MAP_P4": path_refined if path_refined else p3["OUTPUT_DEPTH_MAP"],
+                "INPUT_MAP_P3": p3.get("OUTPUT_DEPTH_MAP"),
+                "INPUT_MAP_P4": path_refined if path_refined else p3.get("OUTPUT_DEPTH_MAP"),
                 "INPUT_TRAIN": path_clean,
                 "FIELD_TRAIN": field_depth,
                 "INPUT_VALIDATION": final_test,

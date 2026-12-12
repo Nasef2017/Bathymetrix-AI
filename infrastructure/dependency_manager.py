@@ -11,7 +11,6 @@ import importlib.util
 import os
 import platform
 import re
-import shutil
 import sys
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -275,7 +274,8 @@ DEPENDENCY_SPECS: Dict[str, DependencySpec] = {
         import_name="numpy",
         category=DependencyCategory.ALGORITHM,
         required_by="All SDB modeling, preprocessing, STAC, ICESat-2, tidal & dynamics tools",
-        notes="Supplied by QGIS/OSGeo4W; avoid indiscriminate upgrades.",
+        pip_installable=False,
+        notes="Supplied by QGIS/OSGeo4W; repair with the host installer.",
         smoke_check=_smoke_numpy,
     ),
     "pandas": DependencySpec(
@@ -433,6 +433,12 @@ DEPENDENCY_SPECS: Dict[str, DependencySpec] = {
         required_by="Optional Excel (.xlsx) summary export in 2.3 Datum Alignment & 4.1 Benchmark",
         smoke_check=_smoke_openpyxl,
     ),
+    "defusedxml": DependencySpec("defusedxml", "defusedxml", "defusedxml.ElementTree", DependencyCategory.ALGORITHM, required_version=">=0.7.1", required_by="Safe satellite metadata XML parsing"),
+    "requests": DependencySpec("requests", "requests", "requests", DependencyCategory.ALGORITHM, required_by="Studio online data services"),
+    "urllib3": DependencySpec("urllib3", "urllib3", "urllib3", DependencyCategory.ALGORITHM, required_by="Studio NOAA data requests"),
+    "affine": DependencySpec("affine", "affine", "affine", DependencyCategory.ALGORITHM, required_by="Studio raster geometry"),
+    "fiona": DependencySpec("fiona", "fiona", "fiona", DependencyCategory.ALGORITHM, required_by="Studio vector import and export"),
+
 }
 
 
@@ -636,18 +642,19 @@ def _resolve_qgis_python_executable() -> str:
     candidates: List[str] = []
     prefixes = [p for p in (sys.prefix, sys.base_prefix) if p]
     if platform.system() == "Windows":
-        for p in prefixes:
-            candidates.append(os.path.join(p, "python.exe"))
-            candidates.append(os.path.join(p, "python3.exe"))
         if exe:
             exe_dir = os.path.dirname(exe)
             parent_dir = os.path.dirname(exe_dir)
             for p in (
-                os.path.join(parent_dir, "apps", "Python312", "python.exe"),
-                os.path.join(exe_dir, "python3.exe"),
                 os.path.join(exe_dir, "python.exe"),
+                os.path.join(exe_dir, "python3.exe"),
+                os.path.join(parent_dir, "bin", "python.exe"),
+                os.path.join(parent_dir, "apps", f"Python{sys.version_info.major}{sys.version_info.minor}", "python.exe"),
             ):
                 candidates.append(p)
+        for p in prefixes:
+            candidates.append(os.path.join(p, "python.exe"))
+            candidates.append(os.path.join(p, "python3.exe"))
     else:
         for p in prefixes:
             candidates.append(os.path.join(p, "bin", "python3"))
@@ -657,28 +664,67 @@ def _resolve_qgis_python_executable() -> str:
             candidates.append(os.path.join(exe_dir, "bin", "python3"))
             candidates.append(os.path.join(exe_dir, "python3"))
 
+    if platform.system() == "Windows":
+        osgeo = os.environ.get("OSGEO4W_ROOT")
+        if osgeo:
+            candidates[:0] = [os.path.join(osgeo, "apps", f"Python{sys.version_info.major}{sys.version_info.minor}", "python.exe"), os.path.join(osgeo, "bin", "python.exe")]
     for cand in candidates:
         if cand and os.path.isfile(cand):
             return cand
 
-    which_py = shutil.which("python3") or shutil.which("python")
-    if which_py:
-        return which_py
-    return "python" if platform.system() == "Windows" else "python3"
+    raise RuntimeError("QGIS Python executable could not be located. Repair the QGIS installation or use its OSGeo4W Shell; do not install a separate Python.")
 
 
-def generate_install_instructions(results: Sequence[DependencyCheckResult]) -> str:
-    """Generate safe, OS- and QGIS-environment-specific installation instructions."""
+def _resolve_windows_pip_launcher(py_exe: str) -> str:
+    """On Windows QGIS installs, prefer python-qgis.bat so PYTHONHOME/PATH are initialized for pip."""
+    if platform.system() != "Windows" or not py_exe:
+        return py_exe
+    exe_dir = os.path.dirname(py_exe)
+    roots = [exe_dir, os.path.join(os.path.dirname(os.path.dirname(exe_dir)), "bin")]
+    if os.environ.get("OSGEO4W_ROOT"):
+        roots.insert(0, os.path.join(os.environ["OSGEO4W_ROOT"], "bin"))
+    for directory in roots:
+        for wrapper in ("python-qgis-ltr.bat", "python-qgis.bat"):
+            cand = os.path.join(directory, wrapper)
+            if os.path.isfile(cand):
+                return cand
+    return py_exe
+
+
+def find_dependency_issues(results: Sequence[DependencyCheckResult]) -> List[DependencyCheckResult]:
+    """Return dependencies that are missing, version-incompatible, or failing import/binary checks."""
     bad_statuses = (
         DependencyStatus.MISSING,
         DependencyStatus.VERSION_INCOMPATIBLE,
         DependencyStatus.IMPORT_FAILED,
         DependencyStatus.BINARY_INCOMPATIBLE,
     )
-    actionable = [r for r in results if r.status in bad_statuses and r.spec.pip_installable]
-    non_pip_bad = [r for r in results if r.status in bad_statuses and not r.spec.pip_installable]
+    return [r for r in results if r.status in bad_statuses]
 
-    if not actionable and not non_pip_bad:
+
+def get_pip_install_command(results: Sequence[DependencyCheckResult]) -> str:
+    """Return a directly runnable pip install command for missing/broken pip-managed dependencies."""
+    actionable = [r for r in find_dependency_issues(results) if r.spec.pip_installable and r.status == DependencyStatus.MISSING]
+    if not actionable:
+        return ""
+    reqs = [_format_pip_requirement(r.spec) for r in actionable]
+    req_str = " ".join(reqs)
+    try:
+        py_exe = _resolve_qgis_python_executable()
+    except RuntimeError:
+        return ""
+    launcher = _resolve_windows_pip_launcher(py_exe)
+    return f'"{launcher}" -m pip install --only-binary=:all: {req_str}'
+
+
+def generate_install_instructions(results: Sequence[DependencyCheckResult]) -> str:
+    """Generate safe, OS- and QGIS-environment-specific installation instructions."""
+    issues = find_dependency_issues(results)
+    actionable = [r for r in issues if r.spec.pip_installable and r.status == DependencyStatus.MISSING]
+    non_pip_bad = [r for r in issues if not r.spec.pip_installable]
+    broken = [r for r in issues if r.spec.pip_installable and r.status != DependencyStatus.MISSING]
+
+    if not actionable and not non_pip_bad and not broken:
         return "All checked pip-managed dependencies satisfy verified requirements."
 
     lines = []
@@ -689,22 +735,35 @@ def generate_install_instructions(results: Sequence[DependencyCheckResult]) -> s
             "Repair or reinstall via your QGIS / OSGeo4W installer (do not install via pip)."
         )
 
+    if broken:
+        lines.append("Installed but incompatible or broken packages: " + ", ".join(r.spec.distribution for r in broken) + ". Repair with QGIS/OSGeo4W or a compatible wheel for the bundled Python; do not upgrade Python or core libraries.")
     if actionable:
         reqs = [_format_pip_requirement(r.spec) for r in actionable]
         req_str = " ".join(reqs)
-        py_exe = _resolve_qgis_python_executable()
+        try:
+            py_exe = _resolve_qgis_python_executable()
+        except RuntimeError as exc:
+            lines.append(str(exc))
+            return "\n".join(lines)
+        launcher = _resolve_windows_pip_launcher(py_exe)
         sys_name = platform.system()
 
         if sys_name == "Windows":
-            lines.append("Open the OSGeo4W Shell matching this QGIS installation (or run in QGIS's Python):")
-            lines.append(f'  "{py_exe}" -m pip install {req_str}')
+            if launcher.lower().endswith(".bat"):
+                lines.append("Run in PowerShell / CMD (initializes QGIS Python environment automatically):")
+                lines.append(f'  "{launcher}" -m pip install --only-binary=:all: {req_str}')
+                lines.append("Or inside OSGeo4W Shell:")
+                lines.append(f"  python -m pip install --only-binary=:all: {req_str}")
+            else:
+                lines.append("Open the OSGeo4W Shell matching this QGIS installation (or run in QGIS's Python):")
+                lines.append(f'  "{py_exe}" -m pip install --only-binary=:all: {req_str}')
         else:
             lines.append("Run using the Python interpreter bundled with your QGIS installation:")
-            lines.append(f'  "{py_exe}" -m pip install {req_str}')
+            lines.append(f'  "{py_exe}" -m pip install --only-binary=:all: {req_str}')
 
-        lines.append(f'Then verify conflicts with: "{py_exe}" -m pip check')
+        lines.append(f'Then verify conflicts with: "{launcher}" -m pip check')
         lines.append(
-            "Safety notes: Do not run unrestricted '--upgrade' on NumPy/GDAL, do not install "
+            "Safety notes: Review pip resolution before confirming. Never upgrade the bundled Python. Do not run unrestricted '--upgrade' on NumPy/GDAL, do not install "
             "standalone PyQt5/PyQt6, and do not bypass SSL/TLS verification."
         )
     return "\n".join(lines)
@@ -726,6 +785,9 @@ def format_diagnostic_report(results: Sequence[DependencyCheckResult], include_i
         rows.append(f"| {pkg_label} | {inst_ver} | {req_ver} | {imp_st} | {req_by} | {r.status} |")
 
     report = "\n".join(rows)
+    failures = find_dependency_issues(results)
+    if failures:
+        report += "\n\nDetails:\n" + "\n".join(f"- {r.spec.distribution}: {r.detail}" for r in failures if r.detail)
     if include_instructions:
         bad = [
             r for r in results

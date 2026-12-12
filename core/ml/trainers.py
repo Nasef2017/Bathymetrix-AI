@@ -470,7 +470,37 @@ def _get_pixel_coords(geom, src, v_crs, r_crs):
     return None, None, None
 
 
-def extract_samples(ras_path, vec_layer, d_fld, w_fld, mode):
+def _depth_number(value):
+    """Missing elevations must never become zero-valued training targets."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return np.nan
+    return number if np.isfinite(number) else np.nan
+
+
+def _depth_rejection_notice(count, feedback=None):
+    if not count:
+        return
+    message = f"Excluded {count} observations: missing, nonnumeric or nonfinite depth/elevation."
+    from qgis.core import QgsMessageLog, Qgis
+    QgsMessageLog.logMessage(message, "Bathymetrix-AI", Qgis.Warning)
+    if feedback is not None:
+        feedback.pushInfo(message)
+
+
+def _finite_depth_rows(X, y, weights, coords, feedback=None):
+    """Guard pre-extracted callers while retaining exact row/weight alignment."""
+    numeric = np.asarray([_depth_number(value) for value in y], dtype=float)
+    if any(len(values) != len(numeric) for values in (X, weights, coords)):
+        raise ValueError("Training features, elevations, weights and coordinates must have matching rows.")
+    keep = np.isfinite(numeric)
+    _depth_rejection_notice(int((~keep).sum()), feedback)
+    return (np.asarray(X)[keep], numeric[keep], np.asarray(weights)[keep],
+            [row for row, valid in zip(coords, keep) if valid])
+
+
+def extract_samples(ras_path, vec_layer, d_fld, w_fld, mode, feedback=None):
     rlayer = QgsRasterLayer(ras_path)
     
     if isinstance(vec_layer, str):
@@ -509,6 +539,17 @@ def extract_samples(ras_path, vec_layer, d_fld, w_fld, mode):
                 actual_w_fld = [f.name() for f in vec_layer.fields() if f.name().lower() == fallback][0]
                 break
                 
+    # Filter BEFORE any per-pixel best/nearest/weighted aggregation. Otherwise a
+    # missing depth can displace a valid observation or contaminate its average.
+    valid_features = []
+    rejected_depths = 0
+    for feature in vec_layer.getFeatures():
+        depth = _depth_number(feature[actual_d_fld])
+        if np.isfinite(depth):
+            valid_features.append((feature, depth))
+        else:
+            rejected_depths += 1
+    _depth_rejection_notice(rejected_depths, feedback)
     X_out, y_out, w_out, c_out = [], [], [], []
 
     with rasterio.open(ras_path) as src:
@@ -518,14 +559,14 @@ def extract_samples(ras_path, vec_layer, d_fld, w_fld, mode):
         pixel_size = abs(src.res[0])
 
         if mode == 0:
-            for f in vec_layer.getFeatures():
+            for f, depth in valid_features:
                 geom = QgsGeometry(f.geometry())
                 r, c, pt = _get_pixel_coords(geom, src, v_crs, r_crs)
                 if r is not None and c is not None:
                     val = d[:, r, c]
                     if np.all(np.isfinite(val)) and not np.any(val == -9999):
                         X_out.append(val)
-                        y_out.append(f[actual_d_fld])
+                        y_out.append(depth)
                         c_out.append([r, c])
                         w_out.append(f[actual_w_fld] if actual_w_fld else 1.0)
                     else:
@@ -541,12 +582,12 @@ def extract_samples(ras_path, vec_layer, d_fld, w_fld, mode):
             return np.array(X_out), np.array(y_out), np.array(w_out), c_out
 
         pixel_registry = {}
-        for f in vec_layer.getFeatures():
+        for f, depth in valid_features:
             geom = QgsGeometry(f.geometry())
             r, c, pt = _get_pixel_coords(geom, src, v_crs, r_crs)
             if r is not None and c is not None:
                 pixel_registry.setdefault((r, c), []).append(
-                    {"d": f[actual_d_fld], "w": f[actual_w_fld] if actual_w_fld else 1.0, "pt": pt}
+                    {"d": depth, "w": f[actual_w_fld] if actual_w_fld else 1.0, "pt": pt}
                 )
 
         for (r, c), items in pixel_registry.items():
@@ -1410,8 +1451,14 @@ def run_benchmarking(
     optimizer_info = resolve_optimization_engine(opt_idx, n_iter)
     library_versions = collect_ml_library_versions()
 
+    try:
+        from Bathymetrix_AI.core.execution_control import check_execution_checkpoint
+    except (ImportError, ValueError):
+        from core.execution_control import check_execution_checkpoint
+
     for idx in base_indices:
         name, raw_base_model, default_params = get_model_and_params(idx, opt_idx, random_state, n_jobs)
+        check_execution_checkpoint(feedback, f"Phase 03 · Candidate {name}")
         if raw_base_model is None:
             reason = get_model_exclusion_reason(name)
             excluded_models.append({"algorithm": name, "index": idx, "reason": reason})
@@ -1586,6 +1633,8 @@ def run_benchmarking(
                 f"      > {name}: R2={r2:.3f}, RMSE={rmse:.2f}m, wMAPE={wmape:.1f}%, Bias={bias:+.3f}m, MAE={mae:.2f}m", log_path, feedback
             )
 
+        except InterruptedError:
+            raise
         except Exception as e:
             failed_models.append({"algorithm": name, "reason": str(e)})
             append_log(f"      ! Failed {name}: {e}", log_path, feedback)
@@ -1769,12 +1818,17 @@ def predict_map(model, stack_path, mask_path, out_path, med_size, output_format=
     
     if mask_path and str(mask_path).strip() and mask_path != "None":
         with rasterio.open(mask_path) as m:
+            m_nodata = m.nodata
             if m.shape == (h, w) and m.crs == prof['crs'] and m.transform == prof['transform']:
-                mask_arr = m.read(1).flatten()
+                raw_mask = m.read(1).flatten()
+                valid_m = (raw_mask > 0) & np.isfinite(raw_mask)
+                if m_nodata is not None and not np.isnan(m_nodata):
+                    valid_m = valid_m & (raw_mask != m_nodata)
+                mask_arr = valid_m.astype(np.uint8)
             else:
                 from rasterio.warp import reproject, Resampling
                 mask_resampled = np.zeros((h, w), dtype=np.uint8)
-                reproject(
+                reproject_kwargs = dict(
                     source=m.read(1),
                     destination=mask_resampled,
                     src_transform=m.transform,
@@ -1783,7 +1837,11 @@ def predict_map(model, stack_path, mask_path, out_path, med_size, output_format=
                     dst_crs=prof['crs'],
                     resampling=Resampling.nearest,
                 )
-                mask_arr = mask_resampled.flatten()
+                if m_nodata is not None and not np.isnan(m_nodata):
+                    reproject_kwargs["src_nodata"] = m_nodata
+                    reproject_kwargs["dst_nodata"] = 0
+                reproject(**reproject_kwargs)
+                mask_arr = (mask_resampled.flatten() > 0).astype(np.uint8)
     else:
         mask_arr = np.ones(h * w, dtype=np.uint8)
         
@@ -1799,7 +1857,13 @@ def predict_map(model, stack_path, mask_path, out_path, med_size, output_format=
         chunk_size = 500000
     n_pixels = len(water_idx)
     
+    try:
+        from Bathymetrix_AI.core.execution_control import check_execution_checkpoint
+    except (ImportError, ValueError):
+        from core.execution_control import check_execution_checkpoint
+
     for start in range(0, n_pixels, chunk_size):
+        check_execution_checkpoint(feedback, f"Phase 03 · Map Prediction Chunk {start}/{n_pixels}")
         if feedback and feedback.isCanceled():
             break
         if feedback:
@@ -1864,7 +1928,7 @@ def predict_map(model, stack_path, mask_path, out_path, med_size, output_format=
         dst.write(out_img, 1)
 
 
-def run_phase03_initial_modeling(algorithm, parameters, context, feedback, pre_extracted_data=None):
+def run_phase03_initial_modeling(algorithm, parameters, context, feedback, pre_extracted_data=None, *, return_live_models=False):
     if "OUTPUT_FOLDER" in parameters and isinstance(parameters["OUTPUT_FOLDER"], str) and parameters["OUTPUT_FOLDER"]:
         out_dir = parameters["OUTPUT_FOLDER"]
         log_path = parameters.get("LOG_FILE", os.path.join(out_dir, "Phase_03_Log.txt"))
@@ -2005,10 +2069,11 @@ def run_phase03_initial_modeling(algorithm, parameters, context, feedback, pre_e
         append_log(">>> Using PRE-EXTRACTED Global Matrix data.", log_path, feedback)
     else:
         X, y, final_weights, coords = extract_samples(
-            stack_path, points_layer, depth_fld, weight_fld, col_mode
+            stack_path, points_layer, depth_fld, weight_fld, col_mode, feedback=feedback
         )
+    X, y, final_weights, coords = _finite_depth_rows(X, y, final_weights, coords, feedback)
     if len(y) < 10:
-        raise QgsProcessingException("Critically low training points (<10).")
+        raise QgsProcessingException("Critically low training points (<10) after valid-depth and raster eligibility checks.")
     append_log(f"   Extracted {len(y)} training pixels.", log_path, feedback)
 
     actual_pts_path = os.path.join(out_dir, "3_Actual_Model_Input_Points.shp")
@@ -2068,39 +2133,23 @@ def run_phase03_initial_modeling(algorithm, parameters, context, feedback, pre_e
             corr_method_idx = 1
 
     if corr_method_idx == 3:
-        for b in range(num_bands):
-            X_b = X[:, b].reshape(-1, 1)
-            try:
-                ransac = RANSACRegressor(estimator=LinearRegression(), random_state=42)
-                ransac.fit(X_b, y)
-                inlier_mask = ransac.inlier_mask_
-                
-                if np.sum(inlier_mask) > 1:
-                    r = np.corrcoef(X[inlier_mask, b], y[inlier_mask])[0, 1]
-                else:
-                    r = 0.0
-            except Exception:
-                r = 0.0
-                
-            if np.isnan(r):
-                r = 0.0
-            correlations.append(r)
-            
-        correlations = np.array(correlations)
+        from .scientific_protocol import automatic_ransac_selection
+        finite_rows = np.isfinite(y) & np.all(np.isfinite(X), axis=1)
+        if np.all(finite_rows):
+            selection = automatic_ransac_selection(X,y,cancelled=feedback.isCanceled)
+        elif np.any(finite_rows):
+            selection = automatic_ransac_selection(X[finite_rows],y[finite_rows],cancelled=feedback.isCanceled)
+        else:
+            raise QgsProcessingException("Automatic-RANSAC received zero finite feature/depth observations.")
+        correlations = np.asarray(selection['correlations'])
         abs_correlations = np.abs(correlations)
         plot_scores = abs_correlations
-        
-        valid_scores = abs_correlations[abs_correlations > 0]
-        if len(valid_scores) > 0:
-            mean_score = float(np.mean(valid_scores))
-            std_score = float(np.std(valid_scores))
-            corr_threshold = max(0.3, mean_score - std_score)
-        else:
-            corr_threshold = 0.0
-            
+        corr_threshold = selection['threshold']
+        selected_indices = np.asarray(selection['indices'],dtype=int)
+        for note in selection['notes']:
+            append_log('   [Feature Analysis] '+note,log_path,feedback)
         append_log(f"   [Feature Analysis] Auto-Calculated Threshold = {corr_threshold:.3f}", log_path, feedback)
-        selected_indices = np.where(abs_correlations >= corr_threshold)[0]
-        
+
     elif corr_method_idx == 4:
         rf = RandomForestRegressor(n_estimators=50, random_state=42, n_jobs=-1)
         rf.fit(X, y)
@@ -2462,7 +2511,7 @@ def run_phase03_initial_modeling(algorithm, parameters, context, feedback, pre_e
     except Exception:
         pass
 
-    return {
+    result = {
         "OUTPUT_DEPTH_MAP": p_map,
         "OUTPUT_UNCERT_MAP": p_uncert_map,
         "OUTPUT_MODEL_PKL": os.path.join(out_dir, "3_Best_Global_Model.pkl"),
@@ -2474,4 +2523,9 @@ def run_phase03_initial_modeling(algorithm, parameters, context, feedback, pre_e
         "BEST_WMAPE": best_algo_data.get("wmape", 0.0),
         "SELECTED_INDICES": selected_indices
     }
+    if return_live_models:
+        result['_live_model'] = best_algo_data['model']
+        result['_live_uncertainty_model'] = uncertainty_model if p_uncert_model else None
+    return result
+
 

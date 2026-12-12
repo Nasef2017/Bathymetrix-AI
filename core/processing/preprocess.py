@@ -522,20 +522,13 @@ def generate_features(
                 water_mask_array = m_src.read(1) == 1
             mask_valid = mask_valid & water_mask_array
 
+        from ..ml.scientific_protocol import log_reflectance, spectral_terms
         SCALE = 1000.0
-        lc = np.log(np.clip(c_val * SCALE, 1e-4, None))
-        lb = np.log(np.clip(b_val * SCALE, 1e-4, None))
-        lg = np.log(np.clip(g_val * SCALE, 1e-4, None))
-        lr = np.log(np.clip(r_val * SCALE, 1e-4, None))
-        ln = np.log(np.clip(n_val * SCALE, 1e-4, None))
-
-        with np.errstate(divide="ignore", invalid="ignore"):
-            rbg = lb / lg
-            rbr = lb / lr
-            rcg = lc / lg
-            rgn = lg / ln
-            rrn = lr / ln
-            ndwi = (g_val - n_val) / (g_val + n_val)
+        _logs, _terms = spectral_terms(
+            dict(coastal=c_val,blue=b_val,green=g_val,red=r_val,nir=n_val),
+            dict(coastal='coastal',blue='blue',green='green',red='red',nir='nir'))
+        lc,lb,lg,lr,ln = (_logs[k] for k in ('coastal','blue','green','red','nir'))
+        rbg,rbr,rcg,rgn,rrn,ndwi = _terms
 
         # Custom Band Math calculation (Index 8 in FEATURE_OPTIONS)
         custom_band = None
@@ -548,7 +541,7 @@ def generate_features(
                     raw_b_i = s.read(i).astype("float32")
                     band_dict[f"B{i}"] = raw_b_i
                     band_dict[f"Raw_B{i}"] = raw_b_i
-                    band_dict[f"Log_B{i}"] = np.log(np.clip(raw_b_i * SCALE, 1e-4, None))
+                    band_dict[f"Log_B{i}"] = log_reflectance(raw_b_i)
                 band_dict["np"] = np
                 band_dict["log"] = np.log
                 fb.pushInfo(f"      Calculating Custom Formula: {clean_formula}")
@@ -620,7 +613,7 @@ def generate_features(
             fb.pushInfo(f"      Adding {nbands} Log-Transformed bands to stack...")
             for i in range(1, nbands + 1):
                 raw_band_data = s.read(i).astype("float32")
-                log_band_data = np.log(np.clip(raw_band_data * SCALE, 1e-4, None))
+                log_band_data = log_reflectance(raw_band_data)
 
                 # Fix NaN/Inf or original nodata in valid pixels so ML phase doesn't drop them
                 invalid_data = np.isnan(log_band_data) | np.isinf(log_band_data) | (raw_band_data <= -9999.0)
@@ -1303,14 +1296,17 @@ def run_phase01_preprocessing(algorithm, parameters, context, feedback):
                 combined_mask_path = os.path.join(out_dir, "08_Combined_Prediction_Mask.tif")
                 with rasterio.open(final_mask_path) as lw_src:
                     lw_mask = lw_src.read(1)
-                    prof = lw_src.profile
+                    prof = lw_src.profile.copy()
                 
-                # Combine: 1 only if BOTH are 1
+                # Combine: 1 only if BOTH are 1 (0 marks excluded land/deep/nodata)
                 combined = (lw_mask == 1) & (osw_mask == 1)
+                prof.update(count=1, dtype="uint8", nodata=0)
                 with rasterio.open(combined_mask_path, "w", **prof) as dst:
                     dst.write(combined.astype(np.uint8), 1)
                 
                 final_mask_path = combined_mask_path
+            else:
+                final_mask_path = osw_mask_path
     else:
         feedback.pushInfo("      → OSW Filter is completely disabled.")
 

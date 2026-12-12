@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SlideRule GitHub Authentication Guide — Bathymetrix-AI</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>SlideRule GitHub Authentication Guide — Bathymetrix-AI</h1>
+<blockquote>
+<p>Bathymetrix-AI v9.0 public release.</p>
+</blockquote>
+<blockquote>
+<p><strong>Scope Notice:</strong> Downloading ICESat-2 ATL24 data through SlideRule requires GitHub authentication. All other Bathymetrix-AI processing tools remain accessible without authentication.</p>
+</blockquote>
+<h2>Studio v9.0 connection entry</h2>
+<p>Click <strong>Connected</strong> or <strong>Not Connected</strong> at the top right of Studio from any step to open the shared SlideRule authentication dialog. The Toolbox downloader retains its own entry to the same connection manager. The green indicator confirms a session, not a successful data request, point count or bathymetric accuracy. See <a href="Installation.html">Connections and data</a>.</p>
+<h2>Overview</h2>
+<p>Bathymetrix-AI integrates with the official <strong>SlideRule Earth Authenticator</strong> (<code>https://login.slideruleearth.io</code>) inside <strong>2.2 ICESat-2 Data Downloader (ATL24)</strong> (<code>sdb_tools:sliderule_icesat2_downloader</code>), accessing NASA Earthdata / NSIDC ICESat-2 products through SlideRule Earth.</p>
+<h3>Supported Authentication Methods</h3>
+<ol>
+<li><p><strong>GitHub Sign-in (Device Flow — Default &amp; Recommended)</strong></p>
+<ul>
+<li>Click <strong>Sign in with GitHub</strong> inside the <code>SlideRule Authentication</code> panel at the top of the ATL24 Downloader dialog.</li>
+<li>Bathymetrix-AI requests a short-lived authorization code (<code>POST /auth/github/device</code>), opens GitHub in your default web browser (<code>QDesktopServices</code>), and polls asynchronously via <code>QgsNetworkAccessManager</code> (<code>POST /auth/github/device/poll</code>).</li>
+<li>Your GitHub username, password, and two-factor codes are never requested or stored by Bathymetrix-AI.</li>
+<li>Upon authorization, SlideRule issues a temporary JWT (<code>ps_access_token</code>) with server-provided expiration metadata (<code>exp</code>, expiration determined by the service).</li>
+</ul>
+</li>
+<li><p><strong>Personal Access Token (PAT — Optional Advanced / Automated Workflows)</strong></p>
+<ul>
+<li>Select <strong>Personal Access Token (Advanced)</strong> in the dialog (or export <code>SLIDERULE_GITHUB_TOKEN</code> in non-interactive Python Console / Batch / CI workflows).</li>
+<li>Minimum recommended GitHub scope: <strong><code>read:org</code></strong> with a limited expiration (for example <strong>90 days</strong>).</li>
+<li>Bathymetrix-AI exchanges the PAT over HTTPS via <code>POST https://login.slideruleearth.io/auth/github/pat</code> and never passes raw SlideRule JWTs to GitHub PAT parameters.</li>
+</ul>
+</li>
+</ol>
+<h2>Secure Credential Storage</h2>
+<p>When <strong>Remember my session securely</strong> is enabled:</p>
+<ul>
+<li>Cross-platform: Encrypted <strong>QGIS Authentication Manager</strong> (<code>QgsAuthManager</code>) config (<code>bmx_sr_jwt1</code>).</li>
+<li>Windows: Native <strong>Windows Credential Manager</strong> (<code>Bathymetrix-AI/SlideRuleSession</code>) when available without requiring extra master-password prompts.</li>
+<li>When disabled (or persistent vault unavailable), the SlideRule JWT stays strictly in process memory for the current QGIS session.</li>
+</ul>
+<p>The authentication implementation is designed not to persist credentials in plain-text files, <code>QSettings</code>, QGIS project files, processing parameters, processing history, or logs. Do not include real credentials in shared diagnostic information.</p>
+<h2>Disconnecting &amp; Revocation</h2>
+<ul>
+<li>Clicking <strong>Disconnect</strong> clears active memory and removes all locally stored credentials in Bathymetrix-AI.</li>
+<li>Local disconnect does <strong>not</strong> revoke GitHub's OAuth app authorization remotely; manage remote GitHub access directly at <code>https://github.com/settings/applications</code>.</li>
+</ul>
+<h2>Compatibility and troubleshooting</h2>
+<p>Use the QGIS 4 bundled Python environment and check the installed SlideRule client with <strong>Check libraries</strong>. The plugin requires SlideRule 5.4.3 or later, subject to compatibility. If the login succeeds but a download fails, inspect the request extent, dates, filters and network status. If the session expires, reconnect; do not create a new token unless needed. Local inputs remain available without sign-in. Service access is subject to the provider's terms and availability.</p>
+<p><a href="Studio.html">Studio guide</a> · <a href="Installation.html">Connections and data</a> · <a href="References.html">Key References</a></p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

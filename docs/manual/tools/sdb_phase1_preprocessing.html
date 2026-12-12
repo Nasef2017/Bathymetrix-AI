@@ -1,0 +1,335 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3.1 Phase 01: Pre-processing &amp; Indices</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="../README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>3.1 Phase 01: Pre-processing &amp; Indices</h1>
+<p><code>sdb_tools:sdb_phase1_preprocessing</code> · 3. Step-by-Step Modular Pipeline</p>
+<h2>Purpose and appropriate use</h2>
+<p>Prepare a multispectral image for bathymetric modelling. Use this phase first to inspect predictors and candidate water/OSW support before a long model search.</p>
+<h2>Data contract</h2>
+<p>Required: a georeferenced multispectral raster and output folder. Optional water/deep-water polygons are conditional on the selected method. Input values must have a known scale/offset and band ordering. Output grids inherit the image CRS; use projected metre units for subsequent slope/distance operations. Features are dimensionless; masks are binary, not depths.</p>
+<p>Required/optional status below is the QGIS definition. Operational conditions in the interaction section take precedence when enabling a branch. Unknown scale, datum or CRS must be resolved from source metadata; the code cannot reconstruct missing provenance.</p>
+<h2>Exact parameters</h2>
+<table>
+<thead>
+<tr>
+  <th>Name</th>
+  <th>Interface description</th>
+  <th>Type</th>
+  <th>Default</th>
+  <th>Optional / advanced</th>
+  <th>Bounds or options / parent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>INPUT_RASTER</td>
+  <td>Input Satellite Image (Raw)</td>
+  <td>raster</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>OUTPUT_FOLDER</td>
+  <td>Output Folder (For Module 1 Results)</td>
+  <td>folderDestination</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>COASTAL_BAND</td>
+  <td>Coastal/Aerosol Band [Optional]</td>
+  <td>band</td>
+  <td>1</td>
+  <td>yes</td>
+  <td>parent INPUT_RASTER</td>
+</tr>
+<tr>
+  <td>BLUE_BAND</td>
+  <td>Blue Band</td>
+  <td>band</td>
+  <td>2</td>
+  <td>no</td>
+  <td>parent INPUT_RASTER</td>
+</tr>
+<tr>
+  <td>GREEN_BAND</td>
+  <td>Green Band</td>
+  <td>band</td>
+  <td>3</td>
+  <td>no</td>
+  <td>parent INPUT_RASTER</td>
+</tr>
+<tr>
+  <td>RED_BAND</td>
+  <td>Red Band</td>
+  <td>band</td>
+  <td>4</td>
+  <td>no</td>
+  <td>parent INPUT_RASTER</td>
+</tr>
+<tr>
+  <td>NIR_BAND</td>
+  <td>NIR Band [Optional]</td>
+  <td>band</td>
+  <td>8</td>
+  <td>yes</td>
+  <td>parent INPUT_RASTER</td>
+</tr>
+<tr>
+  <td>SWIR_BAND</td>
+  <td>SWIR Band (For 3 Indices Mask) [Optional]</td>
+  <td>band</td>
+  <td>11</td>
+  <td>yes</td>
+  <td>parent INPUT_RASTER</td>
+</tr>
+<tr>
+  <td>ENABLE_MASKING</td>
+  <td>1A. Enable Auto/Manual Masking</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>MASKING_METHOD</td>
+  <td>1B. Water Masking Method</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: Otsu (Automatic NDWI); 1: Manual NDWI Threshold; 2: 3 Indices Equation (NDWI, MNDWI, NWI); 3: Smart Hybrid (Dynamic Auto)</td>
+</tr>
+<tr>
+  <td>INPUT_WATER_POLY</td>
+  <td>1C. Input Water Polygon [optional]</td>
+  <td>vector</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>MANUAL_THRESHOLD</td>
+  <td>Manual Threshold</td>
+  <td>number</td>
+  <td>0.0</td>
+  <td>yes</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>OTSU_ADJUSTMENT</td>
+  <td>Otsu Threshold Adjustment</td>
+  <td>number</td>
+  <td>0.0</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>MASK_KERNEL_SIZE</td>
+  <td>Mask Cleanup Kernel Size (Smoothness)</td>
+  <td>number</td>
+  <td>3</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>APPLY_SUNGLINT</td>
+  <td>2. Apply Sunglint Correction (Hedley)</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>SUNGLINT_PERCENTILE</td>
+  <td>Sunglint NIR Minimum Percentile</td>
+  <td>number</td>
+  <td>1.0</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>FEATURE_SELECTION</td>
+  <td>3. Output Feature Stack Selection</td>
+  <td>enum</td>
+  <td>[1, 2, 3, 4, 5, 6, 7, 8]</td>
+  <td>yes</td>
+  <td>0: [All Raw Bands] All Bands from Input Image (Raw Reflectance / DN); 1: [All Log Bands] All Bands from Input Image (Log-Transformed); 2: [Ratio] Log(Blue) / Log(Green); 3: [Ratio] Log(Blue) / Log(Red); 4: [Ratio] Log(Coastal) / Log(Green); 5: [Ratio] Log(Green) / Log(NIR); 6: [Ratio] Log(Red) / Log(NIR); 7: [Index] NDWI (Green - NIR) / (Green + NIR); 8: [Custom] Band Math Calculator; multiple selections</td>
+</tr>
+<tr>
+  <td>BAND_MATH_FORMULA</td>
+  <td>Custom Band Math Formula (e.g. (B2-B3)/(B2+B3) or Log_B2/Log_B3)</td>
+  <td>string</td>
+  <td></td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>APPLY_DEEPWATER</td>
+  <td>4. Apply Deep Water Filter</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>DEEPWATER_METHOD</td>
+  <td>Deep Water Definition Method</td>
+  <td>enum</td>
+  <td>2</td>
+  <td>no</td>
+  <td>0: Automated Knee-Point Extinction; 1: Turbidity-Invariant Log-Ratio Extinction; 2: Multi-Otsu / GMM Spectral Clustering [Recommended]; 3: Automatic (NIR Percentile Fallback); 4: Manual Polygon ROI; 5: Shallow Water Bound (OSW Polygon)</td>
+</tr>
+<tr>
+  <td>DEEPWATER_ROI</td>
+  <td>Deep Water ROI (Polygon) [Optional if Manual Mode]</td>
+  <td>vector</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>NIR_PERCENTILE_OSW</td>
+  <td>NIR Percentile for Deep Water (e.g. 10%)</td>
+  <td>number</td>
+  <td>10.0</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>APPLY_TURBIDITY</td>
+  <td>Apply Turbidity Filter</td>
+  <td>boolean</td>
+  <td>false</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>TURBIDITY_THRESHOLD</td>
+  <td>Turbidity Threshold (e.g. 0.02 or 200)</td>
+  <td>number</td>
+  <td>200</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>OSW_MEDIAN_SIZE</td>
+  <td>OSW Mask Median Filter Size (0 to disable)</td>
+  <td>number</td>
+  <td>5</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>FILL_INTERNAL_HOLES</td>
+  <td>Fill All Internal Holes in OSW Mask</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>EXTRACT_POLYGON</td>
+  <td>Extract OSW Mask as Polygon</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>NUM_THREADS</td>
+  <td>Processing Threads</td>
+  <td>number</td>
+  <td>4</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+</tbody>
+</table>
+<h2>Interactions and parameter selection</h2>
+<p>ENABLE_MASKING gates MASKING_METHOD and its manual/Otsu/polygon controls. APPLY_SUNGLINT gates SUNGLINT_PERCENTILE. APPLY_DEEPWATER gates DEEPWATER_METHOD, DEEPWATER_ROI and relevant OSW controls. FEATURE_SELECTION must include the custom index and BAND_MATH_FORMULA must be nonempty to add custom band math. Band indices are one-based. Invalid mappings can be clamped/fallback-mapped by generate_features; explicitly verify band descriptions instead of relying on this fallback.</p>
+<h2>Implemented processing</h2>
+<p>Read band mappings and method controls → create a land/water mask if enabled → optionally correct sunglint → build selected raw/log/index/custom features → optionally identify the OSW domain and polygon → combine eligible prediction masks. See Methodology for reflectance/log-ratio, NDWI and glint equations. OSW branches have different threshold/statistics rules; inspect the chosen branch and mask rather than interpreting a label as a measured extinction depth.</p>
+<p>Equations and symbol definitions: <a href="../Methodology.html">Methodology — Reflectance features and masks</a>. The normative branch is <code>run_phase01_preprocessing</code>; this manual does not infer accuracy from the method name.</p>
+<h2>Outputs and interpretation</h2>
+<p>These are primary implemented filenames/templates, not a guarantee that every optional output exists. <code>&lt;...&gt;</code> denotes a source-derived substitution, not a literal directory name.</p>
+<table>
+<thead>
+<tr>
+  <th>Filename / template</th>
+  <th>Location</th>
+  <th>Contents and interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>03_Feature_Stack.tif</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Selected predictors; Float32 stack with band descriptions and -9999 invalid cells.</td>
+</tr>
+<tr>
+  <td>01_Land_Water_Mask.tif</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Conditional water mask; 1 selected water, 0 excluded.</td>
+</tr>
+<tr>
+  <td>02_Sunglint_Corrected.tif</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Conditional corrected imagery; does not imply independent bathymetric validity.</td>
+</tr>
+<tr>
+  <td>4_OSW_Filtered_Stack.tif</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Conditional OSW-filtered predictor stack.</td>
+</tr>
+<tr>
+  <td>05_ShallowWater_Pixel_Mask.tif; 06_Final_OSW_Mask.tif; 07_OSW_Boundary_Polygon.gpkg</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Conditional raw/clean optical domain and vector boundary.</td>
+</tr>
+<tr>
+  <td>08_Combined_Prediction_Mask.tif</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Conditional joint prediction support.</td>
+</tr>
+<tr>
+  <td>01_Preprocessing_Log.txt</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Settings, warnings and located products.</td>
+</tr>
+</tbody>
+</table>
+<h3>Declared QGIS output definitions</h3>
+<table>
+<thead>
+<tr>
+  <th>Output key</th>
+  <th>Description</th>
+  <th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>OUTPUT_FOLDER</td>
+  <td>Output Folder (For Module 1 Results)</td>
+  <td>outputFolder</td>
+</tr>
+<tr>
+  <td>OUTPUT_FEATURES</td>
+  <td>Output Feature Stack</td>
+  <td>outputRaster</td>
+</tr>
+<tr>
+  <td>OUTPUT_MASK</td>
+  <td>Output Water Mask</td>
+  <td>outputRaster</td>
+</tr>
+<tr>
+  <td>OUTPUT_OSW_POLY</td>
+  <td>Output OSW Polygon</td>
+  <td>outputVector</td>
+</tr>
+</tbody>
+</table>
+<h2>Assumptions, limitations and common failures</h2>
+<p>Wrong band order, scaled DN treated as physical reflectance, empty/incorrect polygons, insufficient histogram separation, excessive masking and invalid custom formulas. Some optional failures are warnings; check valid coverage and returned paths.</p>
+<p><a href="../Tools.html">Back to public tool inventory</a></p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

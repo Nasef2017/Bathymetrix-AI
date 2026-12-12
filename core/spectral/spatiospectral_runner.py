@@ -28,6 +28,7 @@ except (ImportError, ValueError):
     )
     from infrastructure.raster_io import clean_depth_map, remove_positive_pixels, slope_filter_depth, write_qml_style, get_raster_min_max
     from infrastructure.canvas import add_raster_to_canvas
+    from core.execution_control import check_execution_checkpoint
 
 
 class SpatioSpectralSDBRunner:
@@ -102,6 +103,14 @@ class SpatioSpectralSDBRunner:
             append_log(f"▶ Scene {i+1:02d} / {len(tif_files):02d}", log_path, feedback)
             append_log(f"  Image: {scene_name}", log_path, feedback)
             append_log("  ──────────────────────────────────────────────────────────", log_path, feedback)
+            try:
+                from Bathymetrix_AI.core.execution_control import check_execution_checkpoint as _chk_cp
+            except (ImportError, ValueError):
+                from core.execution_control import check_execution_checkpoint as _chk_cp
+            try:
+                _chk_cp(feedback, f"SpatioSpectral · Scene {i+1:02d}/{len(tif_files):02d} ({scene_name})")
+            except InterruptedError:
+                return {}
             if feedback.isCanceled(): return {}
             
             scene_out_dir = os.path.join(self.master_output_folder, f"Scene_{i+1:02d}_{scene_name}")
@@ -129,9 +138,9 @@ class SpatioSpectralSDBRunner:
             if enable_preproc:
                 append_log("  [Phase 01] Pre-processing", log_path, feedback)
                 p1 = processing.run("sdb_tools:sdb_phase1_preprocessing", run_params, is_child_algorithm=True, context=context, feedback=feedback)
-                p1_feat = p1["OUTPUT_FEATURES"]
-                p1_mask = p1["OUTPUT_MASK"]
-                p1_masks.append(p1_mask)
+                p1_feat = p1.get("OUTPUT_FEATURES") or tif_path
+                p1_mask = p1.get("OUTPUT_MASK")
+                p1_masks.append(p1_mask if (p1_mask and os.path.exists(p1_mask)) else None)
                 p1_osw = p1.get("OUTPUT_OSW_POLY")
                 if p1_osw and os.path.exists(p1_osw):
                     p1_osw_polys.append(p1_osw)
@@ -141,6 +150,7 @@ class SpatioSpectralSDBRunner:
                 append_log("      → Skipped by User.\n", log_path, feedback)
                 p1_feat = tif_path
                 p1_mask = None
+                p1_masks.append(None)
 
             # Phase 2
             enable_p2 = algorithm.parameterAsBool(masterflow_params, "ENABLE_RANSAC", context) if (algorithm and hasattr(algorithm, "parameterAsBool")) else masterflow_params.get("ENABLE_RANSAC", True)
@@ -154,7 +164,7 @@ class SpatioSpectralSDBRunner:
                 p2_params["RESIDUAL_THRESHOLD"] = run_params.get("RANSAC_THRESHOLD", 3.0)
                 p2_params["OUTPUT_FOLDER"] = p2_dir
                 p2 = processing.run("sdb_tools:sdb_02_filtering", p2_params, is_child_algorithm=True, context=context, feedback=feedback)
-                p2_vec = p2["OUTPUT_CLEAN_VEC"]
+                p2_vec = p2.get("OUTPUT_CLEAN_VEC") or training_layer
                 append_log("  ✓ Phase 02 completed\n", log_path, feedback)
             else:
                 append_log("  [Phase 02] Filtering", log_path, feedback)
@@ -165,7 +175,10 @@ class SpatioSpectralSDBRunner:
             append_log("  [Phase 03] Global Modeling", log_path, feedback)
             p3_params = run_params.copy()
             p3_params["INPUT_STACK"] = p1_feat
-            p3_params["INPUT_MASK"] = p1_mask
+            if p1_mask and os.path.exists(p1_mask):
+                p3_params["INPUT_MASK"] = p1_mask
+            else:
+                p3_params.pop("INPUT_MASK", None)
             p3_params["INPUT_POINTS"] = p2_vec
             p3_params["OUTPUT_FOLDER"] = p3_dir
             if "SPATIAL_CV_P3" in masterflow_params:
@@ -300,8 +313,11 @@ class SpatioSpectralSDBRunner:
             shutil.copy2(best_depth_map, aggregated_depth_path)
             
             append_log("→ Copying mask for the best scene...", log_path, feedback)
-            if p1_masks and best_idx < len(p1_masks):
-                shutil.copy2(p1_masks[best_idx], aggregated_mask_path)
+            best_mask = p1_masks[best_idx] if best_idx < len(p1_masks) else None
+            if best_mask and os.path.exists(best_mask):
+                shutil.copy2(best_mask, aggregated_mask_path)
+            else:
+                append_log("→ Best scene has no water mask; skipping aggregated mask copy.", log_path, feedback)
         else:
             append_log("→ Aggregating scene results...", log_path, feedback)
             
@@ -311,8 +327,12 @@ class SpatioSpectralSDBRunner:
                 
             spatiospectral_aggregate(p3_depth_maps, aggregated_depth_path, **agg_kwargs)
             
-            append_log("→ Generating aggregated intersection mask...", log_path, feedback)
-            spatiospectral_mask_intersection(p1_masks, aggregated_mask_path, feedback=feedback)
+            valid_masks = [m for m in p1_masks if m and os.path.exists(m)]
+            if valid_masks:
+                append_log("→ Generating aggregated intersection mask...", log_path, feedback)
+                spatiospectral_mask_intersection(valid_masks, aggregated_mask_path, feedback=feedback)
+            else:
+                append_log("→ No scene water masks generated; skipping intersection mask.", log_path, feedback)
             
         append_log("✓ Aggregation completed\n════════════════════════════════════════════════════════════\n", log_path, feedback)
         
@@ -512,7 +532,7 @@ class SpatioSpectralSDBRunner:
             
             append_log("✓ Phase 04 completed\n", log_path, feedback)
             
-            raw_p4_depth = p4["OUTPUT_FINAL"]
+            raw_p4_depth = p4.get("OUTPUT_FINAL")
             
             # ---------------------------------------------------------
             # CLEANUP Phase 4 Output

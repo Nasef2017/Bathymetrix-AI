@@ -29,8 +29,10 @@ from qgis.PyQt.QtWidgets import (
 from .sliderule_auth_manager import (
     AuthMethod,
     AuthStatus,
+    SlideRuleAuthError,
     SlideRuleAuthManager,
     get_auth_manager,
+    validate_github_verification_url,
 )
 
 
@@ -199,7 +201,11 @@ class SlideRuleDeviceAuthDialog(QDialog):
 
     def _on_device_code(self, info: dict) -> None:
         self._user_code = str(info.get("user_code") or "")
-        self._verification_url = str(info.get("verification_uri_complete") or info.get("verification_uri") or "")
+        raw_url = str(info.get("verification_uri_complete") or info.get("verification_uri") or "")
+        try:
+            self._verification_url = validate_github_verification_url(raw_url) if raw_url else ""
+        except SlideRuleAuthError:
+            self._verification_url = ""
         self.code_label.setText(self._user_code or "----")
         self.copy_btn.setEnabled(bool(self._user_code))
         self.open_btn.setEnabled(bool(self._verification_url))
@@ -233,7 +239,12 @@ class SlideRuleDeviceAuthDialog(QDialog):
 
     def _open_github(self) -> None:
         if self._verification_url:
-            QDesktopServices.openUrl(QUrl(self._verification_url))
+            try:
+                safe_url = validate_github_verification_url(self._verification_url)
+            except SlideRuleAuthError:
+                self.status_label.setText("Blocked untrusted verification URL.")
+                return
+            QDesktopServices.openUrl(QUrl(safe_url))
             self.status_label.setText(
                 "Opened GitHub in your browser. Waiting for GitHub authorization…"
             )

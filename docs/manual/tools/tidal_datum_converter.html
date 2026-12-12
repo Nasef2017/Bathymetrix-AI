@@ -1,0 +1,143 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2.4 Tidal Datum Converter</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="../README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>2.4 Tidal Datum Converter</h1>
+<p><code>sdb_tools:tidal_datum_converter</code> · 2. Data Acquisition &amp; Datum</p>
+<h2>Purpose and appropriate use</h2>
+<p>Apply the implemented constituent-amplitude tidal-level offset between selected datum labels. Use with explicit acknowledgement that this is an approximation, not a full harmonic extremum or local chart-datum solution.</p>
+<h2>Data contract</h2>
+<p>Point source, numeric height/level field, output sink. GOT4.10c directory may use native default/auto-download or explicit custom directory; FES2014 requires its ocean_tide folder. Amplitudes are read from NetCDF with cm/m handling; levels are in metres. Point geometry is transformed to EPSG:4326 for grid lookup, output retains input geometry CRS.</p>
+<p>Required/optional status below is the QGIS definition. Operational conditions in the interaction section take precedence when enabling a branch. Unknown scale, datum or CRS must be resolved from source metadata; the code cannot reconstruct missing provenance.</p>
+<h2>Exact parameters</h2>
+<table>
+<thead>
+<tr>
+  <th>Name</th>
+  <th>Interface description</th>
+  <th>Type</th>
+  <th>Default</th>
+  <th>Optional / advanced</th>
+  <th>Bounds or options / parent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>INPUT</td>
+  <td>Input Point Layer</td>
+  <td>source</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>HEIGHT_FIELD</td>
+  <td>Height/Depth Column</td>
+  <td>field</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>parent INPUT</td>
+</tr>
+<tr>
+  <td>MODEL_ENGINE</td>
+  <td>Tidal Model Engine</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: GOT4.10c (NASA GSFC - Automated / Offline); 1: FES2014 (Local ocean_tide Folder)</td>
+</tr>
+<tr>
+  <td>SOURCE_DATUM</td>
+  <td>Source Datum (Input)</td>
+  <td>enum</td>
+  <td>3</td>
+  <td>no</td>
+  <td>0: HAT  (Highest Astronomical Tide); 1: MHWS (Mean High Water Springs); 2: MHWN (Mean High Water Neaps); 3: MSL  (Mean Sea Level); 4: MLWN (Mean Low Water Neaps); 5: MLWS (Mean Low Water Springs); 6: MLLW (Mean Lower Low Water); 7: LAT  (Lowest Astronomical Tide)</td>
+</tr>
+<tr>
+  <td>TARGET_DATUM</td>
+  <td>Target Datum (Output)</td>
+  <td>enum</td>
+  <td>7</td>
+  <td>no</td>
+  <td>0: HAT  (Highest Astronomical Tide); 1: MHWS (Mean High Water Springs); 2: MHWN (Mean High Water Neaps); 3: MSL  (Mean Sea Level); 4: MLWN (Mean Low Water Neaps); 5: MLWS (Mean Low Water Springs); 6: MLLW (Mean Lower Low Water); 7: LAT  (Lowest Astronomical Tide)</td>
+</tr>
+<tr>
+  <td>FES_FOLDER</td>
+  <td>Select FES2014 'ocean_tide' Folder (Required for FES2014)</td>
+  <td>file</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>All files (<em>.</em>)</td>
+</tr>
+<tr>
+  <td>CUSTOM_MODEL_DIR</td>
+  <td>Custom GOT4.10c Directory (Optional)</td>
+  <td>file</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>All files (<em>.</em>)</td>
+</tr>
+<tr>
+  <td>AUTO_DOWNLOAD</td>
+  <td>Auto-download GOT4.10c if missing?</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>OUTPUT</td>
+  <td>Transformed Layer</td>
+  <td>sink</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+</tbody>
+</table>
+<h2>Interactions and parameter selection</h2>
+<p>MODEL_ENGINE selects GOT versus FES inputs; AUTO_DOWNLOAD applies to GOT availability. SOURCE_DATUM/TARGET_DATUM indices select offsets. Selecting identical datums yields zero arithmetic shift but still requires valid grids. Missing constituents count as zero and a partially loaded model can proceed; check loaded constituent list/units in the log.</p>
+<h2>Implemented processing</h2>
+<p>Locate/download verified constituent grids → load named amplitude fields and coordinate axes → map point to grid coordinate, searching nearby positive wet amplitudes where needed → compute source/target amplitude-based offsets → add their difference to input level → append shift/final attributes. All explicit datum equations and limitations are in Methodology.</p>
+<p>Equations and symbol definitions: <a href="../Methodology.html">Methodology — Vertical alignment, tidal levels and correction</a>. The normative branch is <code>processAlgorithm</code>; this manual does not infer accuracy from the method name.</p>
+<h2>Outputs and interpretation</h2>
+<p>These are primary implemented filenames/templates, not a guarantee that every optional output exists. <code>&lt;...&gt;</code> denotes a source-derived substitution, not a literal directory name.</p>
+<table>
+<thead>
+<tr>
+  <th>Filename / template</th>
+  <th>Location</th>
+  <th>Contents and interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>User-selected OUTPUT destination</td>
+  <td>OUTPUT</td>
+  <td>Point layer with original fields plus Shift_Applied_m and Final_Level in metres. No fixed output filename.</td>
+</tr>
+<tr>
+  <td>GOT4.10c model cache</td>
+  <td>Native configured model location</td>
+  <td>Optional verified downloaded NetCDF inputs, not a scientific result raster.</td>
+</tr>
+</tbody>
+</table>
+<h3>Declared QGIS output definitions</h3>
+<table>
+<thead>
+<tr>
+  <th>Output key</th>
+  <th>Description</th>
+  <th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>OUTPUT</td>
+  <td>Transformed Layer</td>
+  <td>outputVector</td>
+</tr>
+</tbody>
+</table>
+<h2>Assumptions, limitations and common failures</h2>
+<p>No readable grids, incomplete constituent sets, missing/misidentified units, coast/land fallback, coordinate or sign mistakes and treating amplitude sums as independently validated LAT/HAT surfaces. Downloads are integrity-checked but integrity does not validate scientific datum accuracy.</p>
+<p><a href="../Tools.html">Back to public tool inventory</a></p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

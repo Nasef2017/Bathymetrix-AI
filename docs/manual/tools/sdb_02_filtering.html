@@ -1,0 +1,158 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3.2 Phase 02: In-Situ Filtering &amp; RANSAC</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="../README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>3.2 Phase 02: In-Situ Filtering &amp; RANSAC</h1>
+<p><code>sdb_tools:sdb_02_filtering</code> · 3. Step-by-Step Modular Pipeline</p>
+<h2>Purpose and appropriate use</h2>
+<p>Screen reference points against an optical log-ratio trend. Use to inspect observations inconsistent with the selected optical relationship; rejection does not prove a survey point is wrong.</p>
+<h2>Data contract</h2>
+<p>Required feature raster, point vector, numeric depth field and output folder. Eligible points must overlap valid positive numerator/denominator bands. Coordinates are reprojected/sampled with fallback handling; confirm CRS. Target units follow the field (normally signed metres). Missing/empty/zero depth values are rejected; at least 20 eligible candidates are required. Other nonfinite handling should not be assumed equivalent to Phase 03.</p>
+<p>Required/optional status below is the QGIS definition. Operational conditions in the interaction section take precedence when enabling a branch. Unknown scale, datum or CRS must be resolved from source metadata; the code cannot reconstruct missing provenance.</p>
+<h2>Exact parameters</h2>
+<table>
+<thead>
+<tr>
+  <th>Name</th>
+  <th>Interface description</th>
+  <th>Type</th>
+  <th>Default</th>
+  <th>Optional / advanced</th>
+  <th>Bounds or options / parent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>INPUT_STACK</td>
+  <td>Input Feature Stack (Phase 01)</td>
+  <td>raster</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>INPUT_POINTS</td>
+  <td>Raw ICESat-2 Points</td>
+  <td>vector</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>FIELD_DEPTH</td>
+  <td>Depth Field</td>
+  <td>field</td>
+  <td>ortho_h</td>
+  <td>no</td>
+  <td>parent INPUT_POINTS</td>
+</tr>
+<tr>
+  <td>FILTER_MODE</td>
+  <td>Filtering Strategy</td>
+  <td>enum</td>
+  <td>2</td>
+  <td>no</td>
+  <td>0: Linear RANSAC; 1: LS Variance Fit; 2: Huber Variance Fit</td>
+</tr>
+<tr>
+  <td>BLUE_BAND</td>
+  <td>Numerator Band (e.g., Blue)</td>
+  <td>band</td>
+  <td>2</td>
+  <td>no</td>
+  <td>parent INPUT_STACK</td>
+</tr>
+<tr>
+  <td>GREEN_BAND</td>
+  <td>Denominator Band (e.g., Green)</td>
+  <td>band</td>
+  <td>3</td>
+  <td>no</td>
+  <td>parent INPUT_STACK</td>
+</tr>
+<tr>
+  <td>RESIDUAL_THRESHOLD</td>
+  <td>Threshold/Multiplier (0=Auto)</td>
+  <td>number</td>
+  <td>0.0</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>RANSAC_MAX_TRIALS</td>
+  <td>RANSAC Max Trials</td>
+  <td>number</td>
+  <td>100</td>
+  <td>no</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>OUTPUT_FOLDER</td>
+  <td>Output Folder</td>
+  <td>folderDestination</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+</tbody>
+</table>
+<h2>Interactions and parameter selection</h2>
+<p>FILTER_MODE changes RESIDUAL_THRESHOLD units: mode 0 uses metres, modes 1/2 use a sigma multiplier; zero selects automatic behaviour. RANSAC_MAX_TRIALS also supplies max_iter to Huber. BLUE_BAND/GREEN_BAND refer to the supplied stack, not necessarily original sensor band numbers.</p>
+<h2>Implemented processing</h2>
+<p>Resolve depth field and coordinate alignment → sample bands → compute robust-scale log ratio → enforce ratio bounds → fit Linear RANSAC, LS Variance Fit or Huber Variance Fit → export accepted/rejected points and estimated sigma proxies → draw trend/variance/envelope diagnostics. Exact screening equations are in Methodology.</p>
+<p>Equations and symbol definitions: <a href="../Methodology.html">Methodology — Toolbox Phase 02 point screening</a>. The normative branch is <code>run_phase02_filtering</code>; this manual does not infer accuracy from the method name.</p>
+<h2>Outputs and interpretation</h2>
+<p>These are primary implemented filenames/templates, not a guarantee that every optional output exists. <code>&lt;...&gt;</code> denotes a source-derived substitution, not a literal directory name.</p>
+<table>
+<thead>
+<tr>
+  <th>Filename / template</th>
+  <th>Location</th>
+  <th>Contents and interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>2_Cleaned_Training_Data.shp</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Retained point observations, with SDB_Uncert sigma proxy in target units; OUTPUT_CLEAN_VEC points here.</td>
+</tr>
+<tr>
+  <td>2_Outliers_Rejected.shp</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Rejected candidate points with the same proxy; source rows ineligible before trend fitting are not all represented here.</td>
+</tr>
+<tr>
+  <td>2_Plot_1_Trend.png; 2_Plot_2_Variance.png; 2_Plot_3_Envelope.png</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Screening diagnostics; not independent accuracy plots.</td>
+</tr>
+<tr>
+  <td>02_Filtering_Log.txt</td>
+  <td>OUTPUT_FOLDER</td>
+  <td>Candidate/retained/rejected counts and runtime paths.</td>
+</tr>
+</tbody>
+</table>
+<h3>Declared QGIS output definitions</h3>
+<table>
+<thead>
+<tr>
+  <th>Output key</th>
+  <th>Description</th>
+  <th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>OUTPUT_FOLDER</td>
+  <td>Output Folder</td>
+  <td>outputFolder</td>
+</tr>
+<tr>
+  <td>OUTPUT_CLEAN_VEC</td>
+  <td>Output Clean Vector Points</td>
+  <td>outputVector</td>
+</tr>
+</tbody>
+</table>
+<h2>Assumptions, limitations and common failures</h2>
+<p>Fewer than 20 eligible points, near-constant or badly scaled bands, no overlap, incorrect target sign/datum and an envelope that removes scientifically important bottom types. Inspect both rejected counts and the input eligibility counts.</p>
+<p><a href="../Tools.html">Back to public tool inventory</a></p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

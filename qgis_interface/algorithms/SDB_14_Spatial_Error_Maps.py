@@ -419,3 +419,10 @@ class SpatialErrorMapGenerator(QgsProcessingAlgorithm):
             "ERR_AFTER_TIF": err4_tif,
             "FIGURE_PNG": fig_path,
         }
+
+    def createCustomParametersWidget(self, parent=None):
+        try:
+            from ..execution_dialog import create_controllable_dialog
+        except (ImportError, ValueError):
+            from qgis_interface.execution_dialog import create_controllable_dialog
+        return create_controllable_dialog(self, parent)

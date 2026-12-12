@@ -172,18 +172,21 @@ class SlideRuleFinalTool(QgsProcessingAlgorithm):
         if QgsApplication.instance() is None:
             return None
         try:
-            from processing.gui.AlgorithmDialog import AlgorithmDialog
+            from ..execution_dialog import ControllableAlgorithmDialog
             from ...authentication.sliderule_auth_dialog import SlideRuleAuthSectionWidget
         except Exception:
             try:
-                from processing.gui.AlgorithmDialog import AlgorithmDialog
+                from qgis_interface.execution_dialog import ControllableAlgorithmDialog
                 from authentication.sliderule_auth_dialog import SlideRuleAuthSectionWidget
             except Exception:
                 return None
 
+        if ControllableAlgorithmDialog is None:
+            return None
+
         sr_mgr = get_auth_manager()
 
-        class _SlideRuleATL24Dialog(AlgorithmDialog):
+        class _SlideRuleATL24Dialog(ControllableAlgorithmDialog):
             def __init__(self, alg_obj, dlg_parent=None):
                 self.sr_auth_section = None
                 super().__init__(alg_obj, False, dlg_parent)

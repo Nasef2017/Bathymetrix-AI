@@ -209,17 +209,22 @@ def spatiospectral_mask_intersection(mask_rasters, output_path, feedback=None):
                     
                     for r_path in mask_rasters:
                         with rasterio.open(r_path) as src:
+                            src_nd = src.nodata
                             if (src.transform == ref_transform and src.crs == ref_crs and 
                                 src.width == ref_width and src.height == ref_height):
                                 data = src.read(1, window=window)
                             else:
                                 with WarpedVRT(src, crs=ref_crs, transform=ref_transform, 
-                                               width=ref_width, height=ref_height, 
+                                               width=ref_width, height=ref_height,
+                                               src_nodata=src_nd, nodata=0,
                                                resampling=Resampling.nearest) as vrt:
                                     data = vrt.read(1, window=window)
+                                src_nd = 0
                             
-                            # Assuming mask 1 is valid, 0 is nodata
-                            valid_pixels = (data > 0)
+                            # Valid water mask pixels (> 0), strictly excluding nodata (e.g. 255) and NaN
+                            valid_pixels = np.isfinite(data) & (data > 0)
+                            if src_nd is not None and not np.isnan(src_nd):
+                                valid_pixels = valid_pixels & (data != src_nd)
                             if intersect_mask is None:
                                 intersect_mask = valid_pixels
                             else:

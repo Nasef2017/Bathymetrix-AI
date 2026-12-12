@@ -1,0 +1,809 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>1.2 SDB SpatioSpectral Masterflow (Multi-Scene)</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="../README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>1.2 SDB SpatioSpectral Masterflow (Multi-Scene)</h1>
+<p><code>sdb_tools:sdb_spatiospectral_flow</code> · 1. End-to-End Masterflows</p>
+<h2>Purpose and appropriate use</h2>
+<p>Process several scenes independently over a common area, then combine predicted bathymetry. This is post-inversion fusion, not a reflectance composite.</p>
+<h2>Data contract</h2>
+<p>Required image root and output master folder; training points and any enabled conditional phase inputs. Put intended imagery files in an unambiguous discovery folder. Use consistent vertical targets/signs and sufficient reference coverage in each scene.</p>
+<p>Required/optional status below is the QGIS definition. Operational conditions in the interaction section take precedence when enabling a branch. Unknown scale, datum or CRS must be resolved from source metadata; the code cannot reconstruct missing provenance.</p>
+<h2>Exact parameters</h2>
+<table>
+<thead>
+<tr>
+  <th>Name</th>
+  <th>Interface description</th>
+  <th>Type</th>
+  <th>Default</th>
+  <th>Optional / advanced</th>
+  <th>Bounds or options / parent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>INPUT_IMAGE_ROOT</td>
+  <td>📁 [0.1] Input Folder containing multiple .tif Scenes (Same Year)</td>
+  <td>file</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>All files (<em>.</em>)</td>
+</tr>
+<tr>
+  <td>SPATIOSPECTRAL_AGGREGATION</td>
+  <td>🧩 [0.2] SpatioSpectral Aggregation Method</td>
+  <td>enum</td>
+  <td>4</td>
+  <td>no</td>
+  <td>0: Median; 1: Mean; 2: Max (Deepest); 3: Min (Shallowest); 4: Weighted Median (R2/RMSE); 5: Weighted Mean (R2/RMSE); 6: Select Best Scene (High R2 / Low RMSE)</td>
+</tr>
+<tr>
+  <td>OUTPUT_MASTER_FOLDER</td>
+  <td>📁 [0.3] Master Output Workspace</td>
+  <td>folderDestination</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>ENABLE_PREPROCESSING</td>
+  <td>━━━━━━━━━ ⚙️ [1] Phase 01: Pre-processing &amp; Feature Extraction ━━━━━━━━━</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>COASTAL_BAND</td>
+  <td>📡 [1.1] Coastal Band [Optional]</td>
+  <td>band</td>
+  <td>1</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>BLUE_BAND</td>
+  <td>📡 [1.1] Blue Band</td>
+  <td>band</td>
+  <td>2</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>GREEN_BAND</td>
+  <td>📡 [1.1] Green Band</td>
+  <td>band</td>
+  <td>3</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>RED_BAND</td>
+  <td>📡 [1.1] Red Band</td>
+  <td>band</td>
+  <td>4</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>NIR_BAND</td>
+  <td>🌍 [1] NIR Band [Optional]</td>
+  <td>band</td>
+  <td>8</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>SWIR_BAND</td>
+  <td>🌍 [1] SWIR Band (For 3 Indices Mask) [Optional]</td>
+  <td>band</td>
+  <td>11</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>APPLY_SUNGLINT</td>
+  <td>☀️ [1.2] Apply Sunglint Correction</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>ENABLE_MASKING</td>
+  <td>🏖️ [1.3] Enable Automated Water Masking</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>MASKING_METHOD</td>
+  <td>🏖️ [1.3] Water Masking Method</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: Otsu (Automatic NDWI); 1: Manual NDWI Threshold; 2: 3 Indices Equation (NDWI, MNDWI, NWI); 3: Smart Hybrid (Dynamic Auto)</td>
+</tr>
+<tr>
+  <td>WATER_MASK_POLY</td>
+  <td>🗺️ [1.3] Ready-made Water Mask Polygon</td>
+  <td>vector</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>FEATURE_SELECTION</td>
+  <td>📊 [1.4] Output Feature Stack</td>
+  <td>enum</td>
+  <td>[1, 2, 3, 4, 5, 6, 7, 8]</td>
+  <td>no</td>
+  <td>0: [All Raw Bands] All Bands from Input Image (Raw Reflectance / DN); 1: [All Log Bands] All Bands from Input Image (Log-Transformed); 2: [Ratio] Log(Blue) / Log(Green); 3: [Ratio] Log(Blue) / Log(Red); 4: [Ratio] Log(Coastal) / Log(Green); 5: [Ratio] Log(Green) / Log(NIR); 6: [Ratio] Log(Red) / Log(NIR); 7: [Index] NDWI (Green - NIR) / (Green + NIR); 8: [Custom] Band Math Calculator; multiple selections</td>
+</tr>
+<tr>
+  <td>BAND_MATH_FORMULA</td>
+  <td>🧮 [1.4] Custom Band Math Formula (e.g. (B2-B3)/(B2+B3) or Log_B2/Log_B3)</td>
+  <td>string</td>
+  <td></td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>APPLY_DEEPWATER</td>
+  <td>🌊 [1.5] Apply Deep Water Filter</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>DEEPWATER_METHOD</td>
+  <td>🌊 [1.5] Deep Water Definition Method</td>
+  <td>enum</td>
+  <td>2</td>
+  <td>no</td>
+  <td>0: Automated Knee-Point Extinction; 1: Turbidity-Invariant Log-Ratio Extinction; 2: Multi-Otsu / GMM Spectral Clustering [Recommended]; 3: Automatic (NIR Percentile Fallback); 4: Manual Polygon ROI; 5: Shallow Water Bound (OSW Polygon)</td>
+</tr>
+<tr>
+  <td>DEEPWATER_ROI</td>
+  <td>🌊 [1.5] Deep Water ROI (Polygon) [Optional if Manual Mode]</td>
+  <td>vector</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>ENABLE_RANSAC</td>
+  <td>━━━━━━━━━ 🛡️ [2] Enable Phase 02 Data Filtering ━━━━━━━━━</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>INPUT_TRAIN</td>
+  <td>📍 [2.1] Main Training Points (ICESat-2 / In-situ)</td>
+  <td>vector</td>
+  <td>unset (None)</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>FIELD_DEPTH</td>
+  <td>📏 [2.1] Depth Field</td>
+  <td>field</td>
+  <td>ortho_h</td>
+  <td>no</td>
+  <td>parent INPUT_TRAIN</td>
+</tr>
+<tr>
+  <td>FIELD_WEIGHT</td>
+  <td>⚖️ [2.1] Weight Field [optional]</td>
+  <td>field</td>
+  <td>confidence</td>
+  <td>yes</td>
+  <td>parent INPUT_TRAIN</td>
+</tr>
+<tr>
+  <td>FILTER_MODE</td>
+  <td>🧹 [2.2] Filtering Strategy</td>
+  <td>enum</td>
+  <td>2</td>
+  <td>no</td>
+  <td>0: Linear RANSAC; 1: LS Variance Fit; 2: Huber Variance Fit</td>
+</tr>
+<tr>
+  <td>FILTER_NUMERATOR_BAND</td>
+  <td>🧹 [2.2] Log-Ratio Numerator Band</td>
+  <td>band</td>
+  <td>2</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>FILTER_DENOMINATOR_BAND</td>
+  <td>🧹 [2.2] Log-Ratio Denominator Band</td>
+  <td>band</td>
+  <td>3</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>ENABLE_MODELING</td>
+  <td>━━━━━━━━━ 🤖 [3] Phase 03: Global Auto-ML SDB Modeling ━━━━━━━━━</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>SELECTED_ALGOS</td>
+  <td>🤖 [3.1] Algorithms to Benchmark</td>
+  <td>enum</td>
+  <td>[3, 12, 13, 14, 15, 17]</td>
+  <td>no</td>
+  <td>0: Linear Regression; 1: Random Forest; 2: Gradient Boosting; 3: Extra Trees; 4: Ridge; 5: Lasso; 6: ElasticNet; 7: KNN; 8: Decision Tree; 9: MLP (Neural Net); 10: SVR; 11: Huber Regressor; 12: XGBoost; 13: LightGBM; 14: CatBoost; 15: Ensemble (Average); 16: Ensemble (Median); 17: Ensemble (Stacking); 18: Ensemble (Uncertainty-Weighted Fusion); multiple selections</td>
+</tr>
+<tr>
+  <td>OPTIMIZER_METHOD</td>
+  <td>🤖 [3.2] Optimizer Method</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: Random Search; 1: Grid Search; 2: Bayesian Search</td>
+</tr>
+<tr>
+  <td>FEATURE_CORR_METHOD</td>
+  <td>🤖 [3.3] Feature Correlation Method</td>
+  <td>enum</td>
+  <td>3</td>
+  <td>no</td>
+  <td>0: Disabled; 1: Pearson (Linear); 2: Spearman (Rank); 3: Automatic-RANSAC; 4: Automatic-Random Forest</td>
+</tr>
+<tr>
+  <td>FEATURE_CORR_THRESHOLD</td>
+  <td>🤖 [3.3] Feature Correlation Threshold</td>
+  <td>enum</td>
+  <td>2</td>
+  <td>no</td>
+  <td>0: 0.0; 1: 0.1; 2: 0.2; 3: 0.3; 4: 0.4; 5: 0.5; 6: 0.6; 7: 0.7; 8: 0.8; 9: 0.9; 10: 1.0</td>
+</tr>
+<tr>
+  <td>SPATIAL_CV_P3</td>
+  <td>🌍 [3.4] Enable Spatial Block Cross-Validation</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>ENABLE_ADAPTIVE</td>
+  <td>━━━━━━━━━ 🎯 [4] Phase 04: Adaptive Refinement ━━━━━━━━━</td>
+  <td>boolean</td>
+  <td>false</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>INPUT_ADAPTIVE_TRAIN</td>
+  <td>🎯 [4] Adaptive Points</td>
+  <td>vector</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>FIELD_ADAPTIVE_DEPTH</td>
+  <td>🎯 [4] Adaptive Depth Field</td>
+  <td>field</td>
+  <td>ortho_h</td>
+  <td>yes</td>
+  <td>parent INPUT_ADAPTIVE_TRAIN</td>
+</tr>
+<tr>
+  <td>ENABLE_DEPTH_VARIANCE_CORR_P4</td>
+  <td>🎛️ [4] Enable Depth Variance Correction (Datum Mean Shift)</td>
+  <td>boolean</td>
+  <td>false</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>ENABLE_SPATIAL_RESIDUAL_CORR_P4</td>
+  <td>📍 [4] Enable Spatial Residual Correction (KNN / Kriging Grid)</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>RESIDUAL_INTERP_METHOD</td>
+  <td>📍 [4] Spatial Residual Interpolation Method</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no</td>
+  <td>0: Standard KNN; 1: Robust KNN (Huber Weights); 2: Gaussian Process / Kriging</td>
+</tr>
+<tr>
+  <td>STACK_COMPONENTS_P4</td>
+  <td>🎯 [4] Features for Retraining</td>
+  <td>enum</td>
+  <td>[0, 1]</td>
+  <td>no</td>
+  <td>0: Phase 03 Depth Map; 1: Residual Error Grid; multiple selections</td>
+</tr>
+<tr>
+  <td>ENABLE_VALIDATION</td>
+  <td>━━━━━━━━━ 📉 [5] Phase 05: Validation &amp; Reporting ━━━━━━━━━</td>
+  <td>boolean</td>
+  <td>false</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>INPUT_TEST</td>
+  <td>📉 [5] Validation Points</td>
+  <td>vector</td>
+  <td>unset (None)</td>
+  <td>yes</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>FIELD_TEST_DEPTH</td>
+  <td>📉 [5] Validation Depth Field</td>
+  <td>field</td>
+  <td>ortho_h</td>
+  <td>yes</td>
+  <td>parent INPUT_TEST</td>
+</tr>
+<tr>
+  <td>NUM_THREADS</td>
+  <td>⚙️ [System] Processing Threads (Multi-processing)</td>
+  <td>number</td>
+  <td>4</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>SUNGLINT_PERCENTILE</td>
+  <td>☀️ [Phase 01] Sunglint Deep Water %</td>
+  <td>number</td>
+  <td>1.0</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>SHRINK_EDGE_DIST</td>
+  <td>🗺️ [Phase 01] Water Edge Shrink (Map Units, e.g. -10)</td>
+  <td>number</td>
+  <td>0.0</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>MANUAL_THRESHOLD</td>
+  <td>🏖️ [Phase 01] Manual Water Mask Threshold</td>
+  <td>number</td>
+  <td>0.0</td>
+  <td>yes / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>OTSU_ADJUSTMENT</td>
+  <td>🏖️ [Phase 01] Otsu Threshold Adjustment</td>
+  <td>number</td>
+  <td>0.0</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>MASK_KERNEL_SIZE</td>
+  <td>🏖️ [Phase 01] Mask Cleanup Kernel Size</td>
+  <td>number</td>
+  <td>3</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>NIR_PERCENTILE_OSW</td>
+  <td>🌊 [Phase 01] NIR Percentile for Deep Water (e.g. 10%)</td>
+  <td>number</td>
+  <td>10.0</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>OSW_MEDIAN_SIZE</td>
+  <td>🌊 [Phase 01] OSW Mask Median Filter Size</td>
+  <td>number</td>
+  <td>3</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>FILL_INTERNAL_HOLES</td>
+  <td>🌊 [Phase 01] Fill All Internal Holes in OSW Mask</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>EXTRACT_POLYGON</td>
+  <td>🌊 [Phase 01] Extract OSW Mask as Polygon</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>RANSAC_THRESHOLD</td>
+  <td>🧹 [Phase 02] RANSAC Threshold / Sigma Multiplier</td>
+  <td>number</td>
+  <td>3.0</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>RANSAC_MAX_TRIALS</td>
+  <td>🧹 [Phase 02] RANSAC Maximum Trials</td>
+  <td>number</td>
+  <td>100</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>ENABLE_MAX_DEPTH_FILTER</td>
+  <td>🛑 [Phase 02] Enable Maximum Depth Cutoff Filter</td>
+  <td>boolean</td>
+  <td>false</td>
+  <td>no / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>MAX_DEPTH_THRESHOLD</td>
+  <td>🛑 [Phase 02] Maximum Depth Cutoff Threshold (e.g. -30.0)</td>
+  <td>number</td>
+  <td>-30.0</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>COLLISION_HANDLING</td>
+  <td>🤖 [Phase 03] In-Situ Points Collision Handling</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no / advanced</td>
+  <td>0: Keep All Points; 1: Highest Confidence; 2: Closest to Pixel Center; 3: Hybrid; 4: Strict Center</td>
+</tr>
+<tr>
+  <td>N_ITERATIONS</td>
+  <td>🤖 [Phase 03] Hyperparameter Optimization Iterations</td>
+  <td>number</td>
+  <td>20</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>ENSEMBLE_SIZE</td>
+  <td>📊 [Phase 03] Ensemble Size (Top N Models to blend)</td>
+  <td>number</td>
+  <td>3</td>
+  <td>no / advanced</td>
+  <td>min 2.0; max 5.0</td>
+</tr>
+<tr>
+  <td>CV_FOLDS</td>
+  <td>🎛️ [Phase 03] ML Cross-Validation Folds</td>
+  <td>number</td>
+  <td>5</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>UNCERT_TREES</td>
+  <td>🎛️ [Phase 03] Uncertainty Model Estimators (Trees)</td>
+  <td>number</td>
+  <td>200</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>TRAIN_TEST_SPLIT</td>
+  <td>🎛️ [Phase 03 &amp; 04] Training Data Ratio (e.g., 0.8 for 80%)</td>
+  <td>number</td>
+  <td>0.8</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>ENABLE_DEPTH_VARIANCE_CORR</td>
+  <td>🤖 [Phase 03] Enable Depth Variance Correction</td>
+  <td>boolean</td>
+  <td>false</td>
+  <td>no / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>KNN_NEIGHBORS</td>
+  <td>📍 [Phase 04] KNN Nearest Neighbors (K) for Residuals</td>
+  <td>number</td>
+  <td>15</td>
+  <td>no / advanced</td>
+  <td>min 1.0; max 100.0</td>
+</tr>
+<tr>
+  <td>MAX_GPR_SAMPLES</td>
+  <td>📍 [Phase 04] Max GPR Training Samples</td>
+  <td>number</td>
+  <td>1500</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>SPATIAL_CV_P4</td>
+  <td>🌍 [Phase 04] Enable Spatial Block Cross-Validation</td>
+  <td>boolean</td>
+  <td>false</td>
+  <td>no / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>FEATURE_CORR_METHOD_P4</td>
+  <td>🤖 [Phase 04] Feature Correlation Method</td>
+  <td>enum</td>
+  <td>3</td>
+  <td>no / advanced</td>
+  <td>0: Disabled; 1: Pearson (Linear); 2: Spearman (Rank); 3: Automatic-RANSAC; 4: Automatic-Random Forest</td>
+</tr>
+<tr>
+  <td>FEATURE_CORR_THRESHOLD_P4</td>
+  <td>🤖 [Phase 04] Feature Correlation Threshold</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no / advanced</td>
+  <td>0: Use Phase 03 (-1.0); 1: 0.0; 2: 0.1; 3: 0.2; 4: 0.3; 5: 0.4; 6: 0.5; 7: 0.6; 8: 0.7; 9: 0.8; 10: 0.9; 11: 1.0</td>
+</tr>
+<tr>
+  <td>MEDIAN_SIZE</td>
+  <td>🧽 [Phase 03 &amp; 04] Output Depth Median Filter Size</td>
+  <td>number</td>
+  <td>5</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>REMOVE_POSITIVES</td>
+  <td>🧽 [Post-Processing] Remove Positive Depths (&gt;= 0)</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>ENABLE_SLOPE_FILTER</td>
+  <td>🧽 [Post-Processing] Apply Physical Slope Filter</td>
+  <td>boolean</td>
+  <td>true</td>
+  <td>no / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>SLOPE_THRESHOLD</td>
+  <td>🧽 [Post-Processing] Slope Filter Threshold (Degrees)</td>
+  <td>number</td>
+  <td>35.0</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>RANDOM_STATE</td>
+  <td>⚙️ [General] Random State for ML Split</td>
+  <td>number</td>
+  <td>42</td>
+  <td>no / advanced</td>
+  <td>min -1.7976931348623157e+308; max 1.7976931348623157e+308</td>
+</tr>
+<tr>
+  <td>OUTPUT_FORMAT</td>
+  <td>⚙️ [General] Output Raster Format (Bit Depth)</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no / advanced</td>
+  <td>0: float32; 1: float64; 2: uint16</td>
+</tr>
+<tr>
+  <td>SCORE_SELECTION_STRATEGY</td>
+  <td>🎯 [Auto-ML Ranking] Model Selection Strategy / Criterion</td>
+  <td>enum</td>
+  <td>0</td>
+  <td>no / advanced</td>
+  <td>0: Winner Stability (Monte Carlo Sensitivity Analysis) [Default]; 1: Highest SDB Composite Score (Max Baseline Score 0-100); 2: Highest R² Accuracy; 3: Lowest RMSE (Minimum Vertical Error); 4: Lowest wMAPE (%); 5: Lowest |Bias| (Zero-Mean Residual Offset); 6: Lowest MAE (Mean Absolute Error)</td>
+</tr>
+<tr>
+  <td>SCORE_METRICS</td>
+  <td>⚖️ [Score Equation] Included Evaluation Metrics (Auto-Balanced)</td>
+  <td>enum</td>
+  <td>[0, 1, 2, 3, 4]</td>
+  <td>no / advanced</td>
+  <td>0: R² Accuracy (Correlation &amp; Explained Variance); 1: RMSE (Root Mean Squared Vertical Error); 2: wMAPE (Weighted Mean Absolute Percentage Error); 3: |Bias| (Zero-Mean Residual Shift Offset); 4: MAE (Mean Absolute Error); multiple selections</td>
+</tr>
+<tr>
+  <td>SCORE_CUSTOM_CONFIG</td>
+  <td>🎛️ [Custom Score Matrix] Optional Weights (e.g. 'R2: 50, MAE: 50') &amp; Simulation Settings</td>
+  <td>string</td>
+  <td>R2: 35, RMSE: 30, wMAPE: 20, Bias: 15, Rounds: 20, Variation: +/-35%</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_RF</td>
+  <td>🎛️ [General ML] Random Forest Hyperparameters</td>
+  <td>string</td>
+  <td>'n_estimators':[100, 500], 'max_depth':[10, 30]</td>
+  <td>no / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_GB</td>
+  <td>🎛️ [General ML] Gradient Boosting Hyperparameters</td>
+  <td>string</td>
+  <td>'n_estimators':[100, 300], 'learning_rate':[0.05, 0.1]</td>
+  <td>no / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_ET</td>
+  <td>🎛️ [General ML] Extra Trees Hyperparameters</td>
+  <td>string</td>
+  <td>'n_estimators':[100, 500], 'max_depth':[10, 30]</td>
+  <td>no / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_SVR</td>
+  <td>🎛️ [General ML] SVR Hyperparameters</td>
+  <td>string</td>
+  <td>'C':[1, 10, 100], 'kernel':['rbf'], 'cache_size':[1000], 'max_iter':[20000]</td>
+  <td>no / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_MLP</td>
+  <td>🎛️ [General ML] MLP Hyperparameters</td>
+  <td>string</td>
+  <td>'hidden_layer_sizes':[(100,), (50, 50)], 'max_iter':[500]</td>
+  <td>no / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_RIDGE</td>
+  <td>🎛️ [General ML] Ridge Hyperparameters</td>
+  <td>string</td>
+  <td>'alpha':[0.1, 1.0]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_LASSO</td>
+  <td>🎛️ [General ML] Lasso Hyperparameters</td>
+  <td>string</td>
+  <td>'alpha':[0.01, 0.1]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_ELASTICNET</td>
+  <td>🎛️ [General ML] ElasticNet Hyperparameters</td>
+  <td>string</td>
+  <td>'l1_ratio':[0.5]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_KNN</td>
+  <td>🎛️ [General ML] KNN Hyperparameters</td>
+  <td>string</td>
+  <td>'n_neighbors':[5, 10]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_DT</td>
+  <td>🎛️ [General ML] Decision Tree Hyperparameters</td>
+  <td>string</td>
+  <td>'max_depth':[5, 10]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_HUBER</td>
+  <td>🎛️ [General ML] Huber Hyperparameters</td>
+  <td>string</td>
+  <td>'epsilon':[1.1, 1.35, 1.5]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_XGB</td>
+  <td>🎛️ [General ML] XGBoost Hyperparameters</td>
+  <td>string</td>
+  <td>'n_estimators':[100, 200], 'max_depth':[4, 6], 'learning_rate':[0.05, 0.1]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_LGBM</td>
+  <td>🎛️ [General ML] LightGBM Hyperparameters</td>
+  <td>string</td>
+  <td>'n_estimators':[100, 200], 'max_depth':[4, 6], 'learning_rate':[0.05, 0.1]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+<tr>
+  <td>PARAM_CATBOOST</td>
+  <td>🎛️ [General ML] CatBoost Hyperparameters</td>
+  <td>string</td>
+  <td>'iterations':[100, 200], 'depth':[4, 6], 'learning_rate':[0.05, 0.1]</td>
+  <td>yes / advanced</td>
+  <td>No explicit additional constraint exposed</td>
+</tr>
+</tbody>
+</table>
+<h2>Interactions and parameter selection</h2>
+<p>SPATIOSPECTRAL_AGGREGATION defaults to index 4 (Weighted Median); index 6 selects the best scene. Weights derive from scene internal R²/RMSE, not independent variance. Per-scene failures and optional masks change fusion membership/support. Shared masterflow controls retain their own displayed defaults.</p>
+<h2>Implemented processing</h2>
+<p>Discover source TIFFs → inspect/attempt overlap → run Phase 01–03 per Scene_NN_&lt;source_stem&gt; → choose/fuse eligible depth maps using the selected method → intersect available masks or copy the best-scene mask → optionally correct/validate aggregate → generate reports. The runner retains scene-first Toolbox paths; organized phase-first layout applies to new Studio projects.</p>
+<p>Equations and symbol definitions: <a href="../Methodology.html">Methodology — Cleaning and fusion</a>. The normative branch is <code>SpatioSpectralSDBRunner</code>; this manual does not infer accuracy from the method name.</p>
+<h2>Outputs and interpretation</h2>
+<p>These are primary implemented filenames/templates, not a guarantee that every optional output exists. <code>&lt;...&gt;</code> denotes a source-derived substitution, not a literal directory name.</p>
+<table>
+<thead>
+<tr>
+  <th>Filename / template</th>
+  <th>Location</th>
+  <th>Contents and interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Scene_NN_&lt;source_stem&gt;/Phase_01_Preprocessing/; Phase_02_Filtering/; Phase_03_Initial_Modeling/</td>
+  <td>OUTPUT_MASTER_FOLDER</td>
+  <td>Per-scene phase folders (the three phase folders are below each scene).</td>
+</tr>
+<tr>
+  <td>Aggregated_Depth_&lt;method_tag&gt;.tif</td>
+  <td>Aggregated_Results</td>
+  <td>Selected fusion map; method tag is built in the runner and literal path expressions are catalogued.</td>
+</tr>
+<tr>
+  <td>Aggregated_Intersection_Mask.tif; Aggregated_OSW_Boundary_Polygon.gpkg</td>
+  <td>Aggregated_Results</td>
+  <td>Conditional aggregate support and boundary.</td>
+</tr>
+<tr>
+  <td>Phase_04_Adaptive_Refinement/; Phase_05_Scientific_Validation/</td>
+  <td>Aggregated_Results</td>
+  <td>Conditional aggregate refinement and assessment.</td>
+</tr>
+</tbody>
+</table>
+<h3>Declared QGIS output definitions</h3>
+<table>
+<thead>
+<tr>
+  <th>Output key</th>
+  <th>Description</th>
+  <th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>OUTPUT_MASTER_FOLDER</td>
+  <td>📁 [0.3] Master Output Workspace</td>
+  <td>outputFolder</td>
+</tr>
+</tbody>
+</table>
+<h2>Assumptions, limitations and common failures</h2>
+<p>No discovered TIFFs, no eligible scene predictions, scene/reference mismatch, differing datum/signs and a union-like valid-value fusion interpreted as complete common coverage. Check actual fusion membership and support masks.</p>
+<p><a href="../Tools.html">Back to public tool inventory</a></p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

@@ -23,7 +23,6 @@ from .algorithms.SDB_04_Spatial_Retraining import SDBPhase4Adaptive
 # 6. Final Reporting
 from .algorithms.SDB_05_Final_Reporting import SDBModule05
 
-# 7. Evaluate Model (Removed)
 
 # 7.5 Sentinel-2 STAC Downloader
 from .algorithms.Sentinel2_Downloader import Sentinel2DownloaderAlgorithm
@@ -37,7 +36,6 @@ from .algorithms.Tidal_Datum_Converter import TidalDatumConverter
 # 9.5 ICESat-2 Vertical Datum Alignment (EGM2008 -> Local Datum)
 from .algorithms.SDB_12_ICESat2_Datum_Alignment import ICESat2DatumAlignment
 
-# 10. Temporal Intelligence (Multi-Year System) - REMOVED
 
 # 11. Spatiotemporal Flow
 from .algorithms.SDB_Spatiotemporal_Flow import SDBSpatiotemporalFlow
@@ -51,12 +49,11 @@ from .algorithms.SDB_06_Coastal_Dynamics import SDBCoastalDynamics
 # 13. Post-SpatioSpectral Aggregator & Scenario Benchmark
 from .algorithms.SDB_07_SpatioSpectral_Aggregator import PostSpatioSpectralAggregator
 
-# 14. Benthic Habitat Classification (Beta) - REMOVED
 
 # 15. Spatial Error Map Generator
 from .algorithms.SDB_14_Spatial_Error_Maps import SpatialErrorMapGenerator
 
-# 16. Bathymetric Surface Cleaning & Spatial Outlier Detection - REMOVED
+
 
 class SdbProvider(QgsProcessingProvider):
 
@@ -92,6 +89,7 @@ class SdbProvider(QgsProcessingProvider):
         self.addAlgorithm(PostSpatioSpectralAggregator())
         self.addAlgorithm(SDBCoastalDynamics())
         self.addAlgorithm(SpatialErrorMapGenerator())
+
 
     def id(self):
         return "sdb_tools"

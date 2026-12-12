@@ -288,6 +288,14 @@ class SpatiotemporalSDBRunner:
             year_start = time.time()
             append_log(f"▶ Year {year} | Extraction Loop", log_path, feedback)
             append_log("  ──────────────────────────────────────────────────────────", log_path, feedback)
+            try:
+                from Bathymetrix_AI.core.execution_control import check_execution_checkpoint as _chk_cp
+            except (ImportError, ValueError):
+                from core.execution_control import check_execution_checkpoint as _chk_cp
+            try:
+                _chk_cp(feedback, f"SpatioTemporal · Year {year}")
+            except InterruptedError:
+                return {}
             if feedback.isCanceled(): return {}
             
             year_out_dir = os.path.join(self.master_output_folder, f"Year_{year}")
@@ -362,7 +370,7 @@ class SpatiotemporalSDBRunner:
                         run_params["DEEPWATER_ROI"] = master_osw_polygon
                     p1 = processing.run("sdb_tools:sdb_phase1_preprocessing", run_params, is_child_algorithm=True, context=context, feedback=feedback)
                 
-                p1_feat = p1["OUTPUT_FEATURES"]
+                p1_feat = p1.get("OUTPUT_FEATURES") or year_info["image_path"]
                 append_log("  ✓ Phase 01 completed\n", log_path, feedback)
             else:
                 append_log("  [Phase 01] Pre-processing", log_path, feedback)
@@ -398,7 +406,7 @@ class SpatiotemporalSDBRunner:
                 p2_params["OUTPUT_FOLDER"] = p2_dir
                 try:
                     p2 = processing.run("sdb_tools:sdb_02_filtering", p2_params, is_child_algorithm=True, context=context, feedback=feedback)
-                    p2_vec = p2["OUTPUT_CLEAN_VEC"]
+                    p2_vec = p2.get("OUTPUT_CLEAN_VEC") or icesat_path
                     append_log("  ✓ Phase 02 completed\n", log_path, feedback)
                 except Exception as e:
                     append_log(f"  ⚠ WARNING: Phase 02 Filtering failed: {e}. Using raw points.", log_path, feedback)
@@ -498,18 +506,16 @@ class SpatiotemporalSDBRunner:
         run_params["SPATIAL_CV"] = algorithm.parameterAsBool(masterflow_params, "SPATIAL_CV_P3", context) if (algorithm and hasattr(algorithm, "parameterAsBool")) else masterflow_params.get("SPATIAL_CV_P3", masterflow_params.get("SPATIAL_CV", False))
         
         # Call Phase 3 directly!
-        p3 = run_phase03_initial_modeling(algorithm, run_params, context, feedback, pre_extracted_data=pre_extracted_data)
+        p3 = run_phase03_initial_modeling(algorithm, run_params, context, feedback, pre_extracted_data=pre_extracted_data, return_live_models=True)
         
         global_model_path = p3["OUTPUT_MODEL_PKL"]
         append_log("✓ Global Phase 03 completed\n", log_path, feedback)
         
-        # Load global model to memory for fast predictions
-        global_model = joblib.load(global_model_path)
+        # Reuse current training objects; never deserialize project-supplied models.
+        global_model = p3.pop('_live_model')
         
         global_uncert_model_path = p3.get("OUTPUT_UNCERT_MODEL_PKL")
-        global_uncert_model = None
-        if global_uncert_model_path and os.path.exists(global_uncert_model_path):
-            global_uncert_model = joblib.load(global_uncert_model_path)
+        global_uncert_model = p3.pop('_live_uncertainty_model')
             
         selected_indices = p3.get("SELECTED_INDICES")
         
@@ -530,6 +536,14 @@ class SpatiotemporalSDBRunner:
             year_start = time.time()
             append_log(f"▶ Year {year} | Phase 04 Adaptive Refinement", log_path, feedback)
             append_log("  ──────────────────────────────────────────────────────────", log_path, feedback)
+            try:
+                from Bathymetrix_AI.core.execution_control import check_execution_checkpoint as _chk_cp
+            except (ImportError, ValueError):
+                from core.execution_control import check_execution_checkpoint as _chk_cp
+            try:
+                _chk_cp(feedback, f"SpatioTemporal · Year {year}")
+            except InterruptedError:
+                return {}
             if feedback.isCanceled(): return {}
             
             year_out_dir = os.path.join(self.master_output_folder, f"Year_{year}")
@@ -742,48 +756,51 @@ class SpatiotemporalSDBRunner:
             if has_control_points:
                 append_log(f"  [Phase 04] Running...", log_path, feedback)
                 p4 = processing.run("sdb_tools:sdb_phase4_adaptive", run_params, is_child_algorithm=True, context=context, feedback=feedback)
-                p4_map = p4["OUTPUT_FINAL"]
-                
-                # --- PHASE 04 CLEANUP & POST-PROCESSING ---
-                p4_cleaned = os.path.join(p4_dir, f"Phase04_Depth_Cleaned_{year}.tif")
-                clean_depth_map(p4_map, ref_feat, max_depth, p4_cleaned, context=context, feedback=feedback)
-                p4_map = p4_cleaned
+                p4_map = p4.get("OUTPUT_FINAL")
+                if not p4_map or not os.path.exists(p4_map):
+                    append_log(f"  ⚠ WARNING: Phase 04 produced no output map for {year}. Falling back to Phase 03 map.", log_path, feedback)
+                    p4_map = p3_map
+                else:
+                    # --- PHASE 04 CLEANUP & POST-PROCESSING ---
+                    p4_cleaned = os.path.join(p4_dir, f"Phase04_Depth_Cleaned_{year}.tif")
+                    clean_depth_map(p4_map, ref_feat, max_depth, p4_cleaned, context=context, feedback=feedback)
+                    p4_map = p4_cleaned
 
-                if apply_slope:
-                    p4_slope = os.path.join(p4_dir, f"Phase04_Depth_SlopeFiltered_{year}.tif")
-                    p4_map = slope_filter_depth(p4_map, slope_threshold=slope_threshold_val, out_path=p4_slope, context=context, feedback=feedback)
+                    if apply_slope:
+                        p4_slope = os.path.join(p4_dir, f"Phase04_Depth_SlopeFiltered_{year}.tif")
+                        p4_map = slope_filter_depth(p4_map, slope_threshold=slope_threshold_val, out_path=p4_slope, context=context, feedback=feedback)
 
-                if remove_pos:
-                    p4_no_pos = os.path.join(p4_dir, f"Phase04_Depth_NoPositives_{year}.tif")
-                    remove_positive_pixels(p4_map, p4_no_pos, feedback=feedback)
-                    p4_map = p4_no_pos
+                    if remove_pos:
+                        p4_no_pos = os.path.join(p4_dir, f"Phase04_Depth_NoPositives_{year}.tif")
+                        remove_positive_pixels(p4_map, p4_no_pos, feedback=feedback)
+                        p4_map = p4_no_pos
 
-                if master_osw_polygon and os.path.exists(master_osw_polygon):
-                    append_log(f"  → Clipping Phase 04 Map for {year} with Master OSW Polygon...", log_path, feedback)
-                    p4_osw_clipped = os.path.join(p4_dir, f"Phase04_Final_Depth_OSW_Clipped_{year}.tif")
-                    try:
-                        processing.run(
-                            "gdal:cliprasterbymasklayer",
-                            {
-                                "INPUT": p4_map,
-                                "MASK": master_osw_polygon,
-                                "NODATA": -9999.0,
-                                "ALPHA_BAND": False,
-                                "CROP_TO_CUTLINE": False,
-                                "KEEP_RESOLUTION": True,
-                                "DATA_TYPE": 0,
-                                "OUTPUT": p4_osw_clipped,
-                            },
-                            context=context,
-                            feedback=feedback,
-                            is_child_algorithm=True,
-                        )
-                        if os.path.exists(p4_osw_clipped):
-                            p4_map = p4_osw_clipped
-                    except Exception as e:
-                        append_log(f"  ⚠ WARNING: Failed to clip Phase 04 for {year} with OSW Polygon: {e}", log_path, feedback)
+                    if master_osw_polygon and os.path.exists(master_osw_polygon):
+                        append_log(f"  → Clipping Phase 04 Map for {year} with Master OSW Polygon...", log_path, feedback)
+                        p4_osw_clipped = os.path.join(p4_dir, f"Phase04_Final_Depth_OSW_Clipped_{year}.tif")
+                        try:
+                            processing.run(
+                                "gdal:cliprasterbymasklayer",
+                                {
+                                    "INPUT": p4_map,
+                                    "MASK": master_osw_polygon,
+                                    "NODATA": -9999.0,
+                                    "ALPHA_BAND": False,
+                                    "CROP_TO_CUTLINE": False,
+                                    "KEEP_RESOLUTION": True,
+                                    "DATA_TYPE": 0,
+                                    "OUTPUT": p4_osw_clipped,
+                                },
+                                context=context,
+                                feedback=feedback,
+                                is_child_algorithm=True,
+                            )
+                            if os.path.exists(p4_osw_clipped):
+                                p4_map = p4_osw_clipped
+                        except Exception as e:
+                            append_log(f"  ⚠ WARNING: Failed to clip Phase 04 for {year} with OSW Polygon: {e}", log_path, feedback)
 
-                write_qml_style(p4_map)
+                    write_qml_style(p4_map)
                 # -----------------------------------------------
             else:
                 p4_map = p3_map  # Pass through cleaned Phase 03 map directly

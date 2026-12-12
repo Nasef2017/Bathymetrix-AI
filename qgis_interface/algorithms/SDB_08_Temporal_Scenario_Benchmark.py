@@ -659,3 +659,10 @@ class TemporalScenarioBenchmark(QgsProcessingAlgorithm):
             "SUMMARY_CSV": summary_csv,
             "COMMON_CSV": common_csv,
         }
+
+    def createCustomParametersWidget(self, parent=None):
+        try:
+            from ..execution_dialog import create_controllable_dialog
+        except (ImportError, ValueError):
+            from qgis_interface.execution_dialog import create_controllable_dialog
+        return create_controllable_dialog(self, parent)

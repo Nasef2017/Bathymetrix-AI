@@ -830,6 +830,13 @@ class SDBSpatioSpectralFlow(SDBMasterOrchestrator):
                 self.inner = inner
                 self.log_path = log_path
 
+            @property
+            def controller(self):
+                return getattr(self.inner, "controller", None)
+
+            def setProgress(self, p):
+                self.inner.setProgress(p)
+
             def setProgressText(self, text):
                 append_log(text, self.log_path, None)
                 self.inner.setProgressText(text)
@@ -856,6 +863,10 @@ class SDBSpatioSpectralFlow(SDBMasterOrchestrator):
 
             def isCanceled(self):
                 return self.inner.isCanceled()
+
+            def cancel(self):
+                self.inner.cancel()
+                super().cancel()
 
         custom_feedback = FileLoggingFeedback(feedback, log_file_path)
 

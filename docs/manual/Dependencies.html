@@ -1,0 +1,254 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dependency reference</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#193247;background:#fff;max-width:1250px;margin:32px auto;padding:0 28px;line-height:1.65}h1,h2,h3{line-height:1.3;color:#075b75}h1{border-bottom:3px solid #1599ac;padding-bottom:18px}h2{margin-top:36px}a{color:#076d97}table{border-collapse:collapse;width:100%;font-size:.9em;display:block;overflow-x:auto}th,td{border:1px solid #d0dde5;padding:9px 12px;text-align:left;vertical-align:top}th{background:#e9f4f7}tr:nth-child(even){background:#f7fafb}code{font-family:Consolas,monospace;overflow-wrap:anywhere;background:#eef4f6}pre{background:#eef4f6;padding:18px;overflow:auto}nav{font-size:.9em;margin-bottom:24px}footer{border-top:1px solid #d0dde5;margin-top:45px;padding-top:15px;color:#526b7a}</style><body><nav><a href="README.html">Bathymetrix-AI v9.0 manual</a></nav><h1>Dependency reference</h1>
+<p>The following table reproduces the full <code>DEPENDENCY_SPECS</code> registry. Additional host-provided and optional runtime components are listed below. Category is the implemented registry category, not a guarantee that every algorithm needs every package. Per-tool checks can require only subsets. Some model/optimizer families have fallback/exclusion paths.</p>
+<table>
+<thead>
+<tr>
+  <th>Registry key</th>
+  <th>Distribution / import</th>
+  <th>Required version</th>
+  <th>Category</th>
+  <th>Used by / notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>qgis</td>
+  <td>qgis / qgis.core</td>
+  <td>No explicit minimum</td>
+  <td>Core</td>
+  <td>Plugin initialization, UI &amp; Processing Provider registration Supplied by QGIS installation.</td>
+</tr>
+<tr>
+  <td>gdal</td>
+  <td>GDAL / osgeo.gdal</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Phase 01, Masterflows, Coastal Dynamics (osgeo.gdal), and 4.1 Fusion (Processing gdal:* tools) Supplied by QGIS/OSGeo4W installation; do not install or upgrade via pip.</td>
+</tr>
+<tr>
+  <td>numpy</td>
+  <td>numpy / numpy</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>All SDB modeling, preprocessing, STAC, ICESat-2, tidal &amp; dynamics tools Supplied by QGIS/OSGeo4W; repair with the host installer.</td>
+</tr>
+<tr>
+  <td>pandas</td>
+  <td>pandas / pandas</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Phase 03/04/05, Masterflows, ICESat-2 Downloader, 2.3 Datum Alignment, 4.1 Benchmark</td>
+</tr>
+<tr>
+  <td>scipy</td>
+  <td>scipy / scipy</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Phase 01/03/04/05, Coastal Dynamics, Datum Alignment, Spatial Error Maps</td>
+</tr>
+<tr>
+  <td>rasterio</td>
+  <td>rasterio / rasterio</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>SDB Pipelines (Phases 01-05), Masterflows, STAC Imagery Downloader, Coastal Dynamics, Error Maps</td>
+</tr>
+<tr>
+  <td>matplotlib</td>
+  <td>matplotlib / matplotlib</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Diagnostic figures, 3D seabed plots, validation dashboards, Datum Alignment &amp; Error Maps</td>
+</tr>
+<tr>
+  <td>scikit-learn</td>
+  <td>scikit-learn / sklearn</td>
+  <td>&gt;=1.5.0</td>
+  <td>Algorithm-Specific</td>
+  <td>Phase 02/03/04/05, Masterflows, Coastal Dynamics (QuantileRegressor), Datum Alignment</td>
+</tr>
+<tr>
+  <td>joblib</td>
+  <td>joblib / joblib</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Phase 03/04 model persistence &amp; Spatiotemporal Masterflow</td>
+</tr>
+<tr>
+  <td>shapely</td>
+  <td>shapely / shapely</td>
+  <td>&gt;=2.0</td>
+  <td>Algorithm-Specific</td>
+  <td>2.1 Satellite Imagery Downloader (STAC) &amp; 2.2 ICESat-2 Downloader (shapely.from_wkb)</td>
+</tr>
+<tr>
+  <td>pyproj</td>
+  <td>pyproj / pyproj</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>2.1 Satellite Imagery Downloader (UTM reprojection)</td>
+</tr>
+<tr>
+  <td>sliderule</td>
+  <td>sliderule / sliderule</td>
+  <td>&gt;=5.4.3</td>
+  <td>Algorithm-Specific</td>
+  <td>2.2 ICESat-2 Data Downloader (ATL24)</td>
+</tr>
+<tr>
+  <td>pyarrow</td>
+  <td>pyarrow / pyarrow</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>2.2 ICESat-2 Data Downloader (GeoParquet reading)</td>
+</tr>
+<tr>
+  <td>geopandas</td>
+  <td>geopandas / geopandas</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>2.2 ICESat-2 Data Downloader (required runtime dependency of sliderule)</td>
+</tr>
+<tr>
+  <td>netCDF4</td>
+  <td>netCDF4 / netCDF4</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>2.4 Tidal Datum Converter (GOT4.10c / FES2014 NetCDF grids)</td>
+</tr>
+<tr>
+  <td>xgboost</td>
+  <td>xgboost / xgboost</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Phase 03/04 XGBoost regressor (other regressors operate without it)</td>
+</tr>
+<tr>
+  <td>lightgbm</td>
+  <td>lightgbm / lightgbm</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Phase 03/04 LightGBM regressor (other regressors operate without it)</td>
+</tr>
+<tr>
+  <td>catboost</td>
+  <td>catboost / catboost</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Phase 03/04 CatBoost regressor (other regressors operate without it)</td>
+</tr>
+<tr>
+  <td>optuna</td>
+  <td>optuna / optuna</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Phase 03/04 Bayesian optimization (falls back to skopt/RandomizedSearchCV)</td>
+</tr>
+<tr>
+  <td>scikit-optimize</td>
+  <td>scikit-optimize / skopt</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Phase 03/04 fallback Bayesian optimization (BayesSearchCV)</td>
+</tr>
+<tr>
+  <td>seaborn</td>
+  <td>seaborn / seaborn</td>
+  <td>No explicit minimum</td>
+  <td>Optional</td>
+  <td>Phase 05 optional KDE/distribution styling</td>
+</tr>
+<tr>
+  <td>openpyxl</td>
+  <td>openpyxl / openpyxl</td>
+  <td>No explicit minimum</td>
+  <td>Optional</td>
+  <td>Optional Excel (.xlsx) summary export in 2.3 Datum Alignment &amp; 4.1 Benchmark</td>
+</tr>
+<tr>
+  <td>defusedxml</td>
+  <td>defusedxml / defusedxml.ElementTree</td>
+  <td>&gt;=0.7.1</td>
+  <td>Algorithm-Specific</td>
+  <td>Safe satellite metadata XML parsing</td>
+</tr>
+<tr>
+  <td>requests</td>
+  <td>requests / requests</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Studio online data services</td>
+</tr>
+<tr>
+  <td>urllib3</td>
+  <td>urllib3 / urllib3</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Studio NOAA data requests</td>
+</tr>
+<tr>
+  <td>affine</td>
+  <td>affine / affine</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Studio raster geometry</td>
+</tr>
+<tr>
+  <td>fiona</td>
+  <td>fiona / fiona</td>
+  <td>No explicit minimum</td>
+  <td>Algorithm-Specific</td>
+  <td>Studio vector import and export</td>
+</tr>
+</tbody>
+</table>
+<h2>QGIS-provided and additional runtime components</h2>
+<p>The registry table lists distributions checked by the dependency manager. Runtime imports also use the following components. QGIS modules and Qt bindings must come from the host QGIS installation; they are not separate packages to install with pip.</p>
+<table>
+<thead>
+<tr>
+  <th>Component / import</th>
+  <th>Role</th>
+  <th>Availability and installation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>qgis.gui</code> and <code>qgis.PyQt.QtCore</code>, <code>QtGui</code>, <code>QtWidgets</code></td>
+  <td>QGIS canvas and native Studio/user-interface components</td>
+  <td>Supplied by QGIS. Use the bindings and native libraries shipped with the supported QGIS installation.</td>
+</tr>
+<tr>
+  <td><code>processing</code>, including the selected native/GDAL providers</td>
+  <td>Processing orchestration, reprojection, clipping and shoreline operations</td>
+  <td>QGIS Processing component. Ensure Processing and the providers required by the selected workflow are enabled. Do not install a similarly named PyPI package.</td>
+</tr>
+<tr>
+  <td><code>qgis.PyQt.QtWebEngineWidgets</code> and <code>QtWebEngineCore</code></td>
+  <td>Optional Studio web-map renderer: QWebEngineView, QWebEnginePage, QWebEngineProfile and QWebEngineSettings</td>
+  <td>Uses the host QGIS Qt build. Studio prefers the native QGIS OSM canvas when available; WebEngine is an alternate renderer. Missing WebEngine does not require replacing QGIS's Qt stack.</td>
+</tr>
+<tr>
+  <td><code>qgis.PyQt.QtWebChannel</code></td>
+  <td>Optional Python-to-web-map bridge</td>
+  <td>Needed by the WebEngine path; the native QGIS canvas can operate without it. Supplied by the compatible QGIS Qt installation.</td>
+</tr>
+<tr>
+  <td><code>qgis.PyQt.QtSvg</code> and <code>QtSvgWidgets</code></td>
+  <td>Optional SVG rendering helpers, including QSvgRenderer and QGraphicsSvgItem</td>
+  <td>Imported conditionally by the Qt compatibility layer. Separate from the WebEngine requirement; supplied by the compatible QGIS Qt installation.</td>
+</tr>
+<tr>
+  <td><code>packaging.specifiers</code> and <code>packaging.version</code></td>
+  <td>Optional PEP 440 version/specifier parsing in the dependency checker</td>
+  <td>Distribution: <code>packaging</code>. If unavailable, the checker uses its built-in version-tuple/basic comparator fallback; complex constraints can have more limited interpretation.</td>
+</tr>
+<tr>
+  <td><code>mpl_toolkits.mplot3d</code></td>
+  <td>3D seabed plotting</td>
+  <td>Distributed with Matplotlib; not an additional independent pip requirement. Used by the applicable plotting path.</td>
+</tr>
+</tbody>
+</table>
+<p>Python standard-library modules are provided by bundled Python 3.12. The plugin's own modules are shipped in the plugin ZIP. JavaScript/CSS/WebAssembly assets used by the web renderer are bundled resources, not Python pip dependencies. No separate PySide6 or standalone PyQt installation is required.</p>
+<footer>Bathymetrix-AI · Public v9.0 · QGIS 4.x</footer></body></html>

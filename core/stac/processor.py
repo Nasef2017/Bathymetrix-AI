@@ -294,6 +294,14 @@ def process_single_scene(
 
     total_bands = len(target_bands)
     for i, b_id in enumerate(target_bands):
+        try:
+            from Bathymetrix_AI.core.execution_control import check_execution_checkpoint as _chk_cp
+        except (ImportError, ValueError):
+            from core.execution_control import check_execution_checkpoint as _chk_cp
+        try:
+            _chk_cp(feedback, f"STAC Scene · Band {b_id} ({i+1}/{total_bands})")
+        except InterruptedError:
+            raise ProcessorError("Processing canceled by user.")
         if feedback and hasattr(feedback, "isCanceled") and feedback.isCanceled():
             raise ProcessorError("Processing canceled by user.")
 
@@ -641,6 +649,14 @@ def process_temporal_median_composite(
             ch_w = x1 - x0
 
             chunk_idx += 1
+            try:
+                from Bathymetrix_AI.core.execution_control import check_execution_checkpoint as _chk_cp
+            except (ImportError, ValueError):
+                from core.execution_control import check_execution_checkpoint as _chk_cp
+            try:
+                _chk_cp(feedback, f"STAC Temporal Composite · Chunk {chunk_idx}/{total_chunks}")
+            except InterruptedError:
+                raise ProcessorError("Temporal Composite processing canceled by user.")
             if feedback and hasattr(feedback, "isCanceled") and feedback.isCanceled():
                 raise ProcessorError("Temporal Composite processing canceled by user.")
 

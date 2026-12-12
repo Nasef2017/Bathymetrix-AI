@@ -63,11 +63,12 @@ def clean_depth_map(
         depth_data = src_depth.read(1)
         nodata_depth = src_depth.nodata if src_depth.nodata is not None else -9999.0
         
+        src_feat_nodata = src_feat.nodata
         # Ensure feat_data matches shape (just in case)
         if src_feat.shape != src_depth.shape:
             from rasterio.warp import reproject, Resampling
             feat_data = np.zeros_like(depth_data, dtype=np.float32)
-            reproject(
+            reproject_kwargs = dict(
                 source=src_feat.read(1),
                 destination=feat_data,
                 src_transform=src_feat.transform,
@@ -76,6 +77,11 @@ def clean_depth_map(
                 dst_crs=src_depth.crs,
                 resampling=Resampling.nearest
             )
+            if src_feat_nodata is not None and not np.isnan(src_feat_nodata):
+                reproject_kwargs["src_nodata"] = src_feat_nodata
+                reproject_kwargs["dst_nodata"] = 0
+                src_feat_nodata = 0
+            reproject(**reproject_kwargs)
         else:
             feat_data = src_feat.read(1)
         
@@ -83,13 +89,21 @@ def clean_depth_map(
         is_nodata = (depth_data == nodata_depth) | (depth_data < -9000) | np.isnan(depth_data)
         valid_depth = ~is_nodata
         
-        # Check if feature_stack_raster is a binary mask (e.g. 0/1 values for Land/Water or Deep/OSW)
+        # Check if feature_stack_raster is a binary mask (e.g. 0/1 values, possibly with nodata 255 or -9999)
         finite_feat = feat_data[np.isfinite(feat_data)]
-        unique_feat = np.unique(finite_feat) if len(finite_feat) > 0 else np.array([])
+        if src_feat_nodata is not None and not np.isnan(src_feat_nodata):
+            non_nd_feat = finite_feat[finite_feat != src_feat_nodata]
+        else:
+            non_nd_feat = finite_feat
+        unique_feat = np.unique(non_nd_feat) if len(non_nd_feat) > 0 else np.array([])
         if len(unique_feat) <= 3 and np.all(np.isin(unique_feat, [0, 1, 0.0, 1.0, -9999.0])):
             valid_feat = (feat_data > 0)
+            if src_feat_nodata is not None and not np.isnan(src_feat_nodata):
+                valid_feat = valid_feat & (feat_data != src_feat_nodata)
         else:
             valid_feat = (feat_data > -9000) & (~np.isnan(feat_data))
+            if src_feat_nodata is not None and not np.isnan(src_feat_nodata):
+                valid_feat = valid_feat & (feat_data != src_feat_nodata)
         
         # Depth filter that respects both negative & positive depths
         valid_range = (depth_data >= deep_limit_neg) & (depth_data <= deep_limit_pos)
