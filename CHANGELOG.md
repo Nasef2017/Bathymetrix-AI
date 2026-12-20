@@ -1,5 +1,10 @@
 # Changelog
 
+## 9.0.1 — 20 December 2026
+- Normalize STAC `intersects` Polygon/MultiPolygon rings to RFC 7946 counter-clockwise winding order before imagery search.
+- Add per-month and summary STAC search diagnostics (catalog matches, >95% ROI coverage kept, partial/unknown footprint exclusions, and Landsat platform skips) plus empty-result tips.
+- Add Studio SceneBrowser diagnostics (`Loaded`, `Shown`, `Hidden by cloud`, `Unknown cloud`, and `Hidden by column filters`) with consistent summary updates and hints to raise the cloud slider or clear filters when results are hidden.
+
 ### Public v9.0 maintenance — 12 December 2026
 - Approved phase-first project folders with legacy-project compatibility; scientific filenames and calculations preserved.
 - Reports/figures/tables routed consistently, with updated Reset/recovery, cache and folder guide paths.

@@ -2,7 +2,7 @@
 name=Bathymetrix-AI
 qgisMinimumVersion=4.0
 qgisMaximumVersion=4.99
-version=9.0
+version=9.0.1
 license=GPL-3.0-or-later
 author=Mohamed Aly Nasef
 email=Eng.m.nasef2017@gmail.com
@@ -78,4 +78,5 @@ category=Raster
 hasProcessingProvider=yes
 experimental=False
 deprecated=False
-changelog=v9.0: Native multilingual Studio with eight guided steps, OSM-based mapping, water-clarity ranking, imagery and ICESat-2 access, project storage, cooperative Pause/Resume/Cancel in supported operations, offline help, 15 public Processing tools, library diagnostics and QGIS 4 (Qt6) support. Improved workspace restoration and Windows worker communication.
+changelog=v9.0.1: Normalize STAC intersects polygon rings to RFC 7946 CCW winding order; add per-month and summary STAC search diagnostics with empty-result tips; add SceneBrowser diagnostics for cloud/filter-hidden scenes.
+    v9.0: Native multilingual Studio with eight guided steps, OSM-based mapping, water-clarity ranking, imagery and ICESat-2 access, project storage, cooperative Pause/Resume/Cancel in supported operations, offline help, 15 public Processing tools, library diagnostics and QGIS 4 (Qt6) support. Improved workspace restoration and Windows worker communication.

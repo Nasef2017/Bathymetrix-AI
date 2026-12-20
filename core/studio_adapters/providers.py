@@ -37,29 +37,47 @@ def json_atomic(path, data):
 def month_interval(year, month):
     return f'{year:04d}-{month:02d}-01T00:00:00Z/{year:04d}-{month:02d}-{calendar.monthrange(year,month)[1]:02d}T23:59:59Z'
 
+def _stac_intersects(geometry):
+    """Orient Polygon/MultiPolygon rings to RFC 7946 winding (CCW exterior)."""
+    if not isinstance(geometry, dict):
+        return geometry
+    try:
+        from shapely.geometry import shape, mapping
+        from shapely.geometry.polygon import orient
+        geom = shape(geometry)
+        if geom.geom_type in ('Polygon', 'MultiPolygon') and not geom.is_empty:
+            return mapping(orient(geom, sign=1.0))
+    except Exception:
+        pass
+    return geometry
+
 def search_imagery(area, year, months, sensor, provider, log=lambda x:None, cancelled=lambda:False):
     endpoint=CATALOGS[provider]
     collection='sentinel-2-l2a' if sensor=='Sentinel-2' else 'landsat-c2-l2'
-    records=[];seen=set();http=session();rejected_coverage=0
+    intersects=_stac_intersects(area.wgs84)
+    records=[];seen=set();http=session();rejected_coverage=0;total_catalog=0;skipped_platform=0
     for month_index,month in enumerate(sorted(months)):
         report(log,month_index,len(months),"Scene search: completed months")
         if cancelled(): raise InterruptedError('Search cancelled')
-        body={'collections':[collection],'intersects':area.wgs84,'datetime':month_interval(year,month),'limit':100}
+        body={'collections':[collection],'intersects':intersects,'datetime':month_interval(year,month),'limit':100}
         log(f'Searching {provider}: {sensor}, {year}-{month:02d}')
         url=endpoint+'/search';method='POST';payload=body
+        month_raw=0;month_kept=0;month_rejected_cov=0;month_skipped_plat=0
         while url:
             r=http.request(method,url,json=payload if method=='POST' else None,timeout=(15,90));r.raise_for_status();data=r.json()
-            for item in data.get('features',[]):
+            features=data.get('features',[])
+            month_raw+=len(features);total_catalog+=len(features)
+            for item in features:
                 item.setdefault('collection',collection);require_sr(item)
                 if item['collection']!=collection:raise ValueError('Catalog returned an unexpected product collection')
                 platform=item.get('properties',{}).get('platform','')
-                if sensor=='Landsat 8' and platform not in ('landsat-8','landsat8'):continue
-                if sensor=='Landsat 9' and platform not in ('landsat-9','landsat9'):continue
+                if sensor=='Landsat 8' and platform not in ('landsat-8','landsat8'):month_skipped_plat+=1;skipped_platform+=1;continue
+                if sensor=='Landsat 9' and platform not in ('landsat-9','landsat9'):month_skipped_plat+=1;skipped_platform+=1;continue
                 if item['id'] not in seen:
                     seen.add(item['id']);item['_provider']=provider;item['_month']=month
                     item['_roi_coverage_percent']=footprint_coverage(area.wgs84,item.get('geometry'))
-                    if qualifies(item['_roi_coverage_percent']):records.append(item)
-                    else:rejected_coverage+=1
+                    if qualifies(item['_roi_coverage_percent']):records.append(item);month_kept+=1
+                    else:rejected_coverage+=1;month_rejected_cov+=1
             if len(seen)>=2000:
                 raise ValueError('More than 2,000 scene matches. Refine the ROI/month selection; no truncated search will be presented as complete.')
             nxt=next((x for x in data.get('links',[]) if x.get('rel')=='next'),None)
@@ -69,8 +87,13 @@ def search_imagery(area, year, months, sensor, provider, log=lambda x:None, canc
                     payload={**body,**(payload or {})}
             else:url=None
             if cancelled():raise InterruptedError('Search cancelled')
+        log(f'  {year}-{month:02d}: catalog returned {month_raw}, kept {month_kept} (>95% ROI), excluded {month_rejected_cov} partial/unknown footprint'+(f', skipped {month_skipped_plat} other Landsat platform' if month_skipped_plat else '')+'.')
     report(log,len(months),len(months),'Scene search complete')
-    log(f'Found {len(records)} scenes with ROI footprint coverage >95%. Excluded {rejected_coverage} partial/unknown footprints.')
+    log(f'Found {len(records)} scenes with ROI footprint coverage >95% (from {total_catalog} catalog matches). Excluded {rejected_coverage} partial/unknown footprints'+(f', skipped {skipped_platform} other platform' if skipped_platform else '')+'.')
+    if not records and rejected_coverage:
+        log('Tip: catalog returned scenes for this ROI, but none covered >95% of the polygon (check if the polygon crosses a tile boundary or is large).')
+    elif not records and total_catalog==0:
+        log('Tip: catalog returned 0 matching scenes for this ROI, sensor, and selected months/year.')
     return records
 
 def band_assets(item, preset='ALL'):

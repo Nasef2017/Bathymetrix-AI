@@ -64,6 +64,19 @@ class SceneSelection:
         self.selected.intersection_update({scene_key(i) for i in items})
     def visible(self,month):
         return [i for i in self.items if i.get("_month")==month and eligible(i) and cloud_percent(i) is not None and cloud_percent(i)<=self.cloud_max and all(matches(column_value(i,int(col)),q,int(col)) for col,q in self.filters.get(str(month),{}).items())]
+    def diagnostics(self,month=None):
+        pool=[i for i in self.items if month is None or i.get("_month")==month]
+        ineligible=sum(not eligible(i) for i in pool)
+        elig=[i for i in pool if eligible(i)]
+        unknown_cloud=sum(cloud_percent(i) is None for i in elig)
+        cloud_ok=[i for i in elig if cloud_percent(i) is not None and cloud_percent(i)<=self.cloud_max]
+        cloud_hidden=len(elig)-unknown_cloud-len(cloud_ok)
+        filters=self.filters.get(str(month),{}) if month is not None else {}
+        if month is not None:
+            shown=sum(all(matches(column_value(i,int(col)),q,int(col)) for col,q in filters.items()) for i in cloud_ok)
+        else:
+            shown=sum(len(self.visible(m)) for m in self.months)
+        return {"total":len(pool),"ineligible":ineligible,"unknown_cloud":unknown_cloud,"cloud_hidden":cloud_hidden,"filter_hidden":max(0,len(cloud_ok)-shown),"visible":shown}
     def active_selected(self):
         visible={scene_key(i) for month in self.months for i in self.visible(month)}
         return [i for i in self.items if scene_key(i) in self.selected and scene_key(i) in visible]
@@ -138,6 +151,20 @@ class SceneBrowser(QFrame):
                 if button:button.setChecked(table.item(row,0).data(Qt.UserRole)==self.active_preview_key)
     def filter_cloud(self,value):
         self.model.cloud_max=value;self.cloud_label.setText(f"Maximum scene cloud: {value}%");self.render();self.cloudChanged.emit(value);self.selectionChanged.emit()
+    def _update_summary(self):
+        active=len(self.model.active_selected());stored=len(self.model.selected)
+        stats=self.model.diagnostics()
+        parts=[f"ROI footprint >95%",f"Loaded: {stats['total']}",f"Shown (cloud <= {self.model.cloud_max}%): {stats['visible']}",f"Selected: {active}"]
+        if stored-active:parts.append(f"Hidden selections: {stored-active} (not downloaded)")
+        if stats['cloud_hidden']:parts.append(f"Hidden by cloud: {stats['cloud_hidden']}")
+        if stats['unknown_cloud']:parts.append(f"Unknown cloud: {stats['unknown_cloud']} (not eligible)")
+        if stats['filter_hidden']:parts.append(f"Hidden by column filters: {stats['filter_hidden']}")
+        text=" · ".join(parts)
+        if stats['total'] and stats['visible']==0 and stats['cloud_hidden']:
+            text+=f" — Raise the Maximum scene cloud slider above {self.model.cloud_max}% to view scenes."
+        elif stats['total'] and stats['visible']==0 and stats['filter_hidden']:
+            text+=" — Clear column filters to view scenes."
+        self.summary.setText(text)
     def render(self):
         for month,(button,counter,table) in self.sheets.items():
             for col in range(2,7):
@@ -158,12 +185,15 @@ class SceneBrowser(QFrame):
                     cell.setToolTip(tooltip);table.setItem(row,col,cell)
             table.setColumnWidth(0,42);table.setColumnWidth(1,76);table.setColumnWidth(2,194);table.setColumnWidth(3,83);table.setColumnWidth(4,125);table.setColumnWidth(5,250);table.setColumnWidth(6,550)
             sort=self.sorts.get(str(month),[2,0]);table.setSortingEnabled(True);table.sortItems(sort[0],Qt.AscendingOrder if sort[1]==0 else Qt.DescendingOrder);table.blockSignals(False);self.update_counter(month)
-        active=len(self.model.active_selected());stored=len(self.model.selected)
-        unknown=sum(cloud_percent(i) is None for i in self.model.items)
-        self.summary.setText(f"ROI footprint >95% · Selected: {active} across all months · Hidden selections: {stored-active} (not downloaded) · Unknown cloud: {unknown} (not eligible)")
+        self._update_summary()
     def update_counter(self,month):
         button,counter,_=self.sheets[month];items=self.model.visible(month);n=sum(scene_key(i) in self.model.selected for i in items)
-        counter.setText(f"Selected: {n} / {len(items)}");button.setText("Deselect All" if items and n==len(items) else "Select All");button.setEnabled(bool(items))
+        stats=self.model.diagnostics(month)
+        text=f"Selected: {n} / {len(items)}"
+        if stats['cloud_hidden']:text+=f" ({stats['cloud_hidden']} hidden by cloud > {self.model.cloud_max}%)"
+        if stats['unknown_cloud']:text+=f" ({stats['unknown_cloud']} unknown cloud)"
+        if stats['filter_hidden']:text+=f" ({stats['filter_hidden']} filtered)"
+        counter.setText(text);button.setText("Deselect All" if items and n==len(items) else "Select All");button.setEnabled(bool(items))
         index=self.model.months.index(month);self.tabs.setTabText(index,f"{calendar.month_abbr[month]} ({len(items)})")
     def changed(self,month,cell):
         if cell.column()!=0:return
@@ -171,8 +201,7 @@ class SceneBrowser(QFrame):
         if cell.checkState()==Qt.Checked:self.model.selected.add(key)
         else:self.model.selected.discard(key)
         self.update_counter(month)
-        active=len(self.model.active_selected());stored=len(self.model.selected)
-        self.summary.setText(f"ROI footprint >95% · Selected: {active} across all months · Hidden selections: {stored-active} (not downloaded)")
+        self._update_summary()
         self.selectionChanged.emit()
     def row_clicked(self,month,row,col):
         if col not in (0,1):
